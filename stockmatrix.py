@@ -45,7 +45,8 @@ async def run():
             closes, prev = fetch(t)
             render(t, closes, prev).save(png)
             await Upload().setMode(1)
-            await Upload().uploadProcessed(png, pixel_size=SIZE)
+            if await Upload().uploadProcessed(png, pixel_size=SIZE) is False:
+                print(f"{t}: upload failed")
             await asyncio.sleep(SECONDS_PER_TICKER)
 
 
