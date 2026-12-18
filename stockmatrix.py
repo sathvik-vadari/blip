@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Intraday stock charts on an iDotMatrix display."""
-import json, urllib.parse, urllib.request
+"""Intraday stock charts on an iDotMatrix display, sent over Bluetooth.
+
+  python stockmatrix.py            # cycle the tickers on the display
+  python stockmatrix.py --preview  # no Bluetooth: write preview-<TICKER>.png files
+"""
+import asyncio, json, os, sys, tempfile, urllib.parse, urllib.request
 from PIL import Image, ImageDraw
 
 TICKERS = ["AAPL", "NVDA", "TSLA"]
 SIZE = 32                # your panel: 16, 32 or 64 pixels
+SECONDS_PER_TICKER = 30
 
 
 def fetch(ticker):
@@ -28,6 +33,22 @@ def render(ticker, closes, prev_close):
     return img
 
 
+async def run():
+    from idotmatrix import ConnectionManager, Image as Upload
+    conn = ConnectionManager()
+    await conn.connectBySearch()
+    if not conn.address:
+        sys.exit("No iDotMatrix found. Is it on, and is the phone app closed? (it takes the only connection)")
+    png = os.path.join(tempfile.gettempdir(), "stockmatrix.png")
+    while True:
+        for t in TICKERS:
+            closes, prev = fetch(t)
+            render(t, closes, prev).save(png)
+            await Upload().setMode(1)
+            await Upload().uploadProcessed(png, pixel_size=SIZE)
+            await asyncio.sleep(SECONDS_PER_TICKER)
+
+
 def preview():
     for t in TICKERS:
         closes, prev = fetch(t)
@@ -36,4 +57,4 @@ def preview():
 
 
 if __name__ == "__main__":
-    preview()
+    preview() if "--preview" in sys.argv else asyncio.run(run())
