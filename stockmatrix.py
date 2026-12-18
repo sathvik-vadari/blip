@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Intraday stock charts on an iDotMatrix display."""
 import json, urllib.parse, urllib.request
+from PIL import Image, ImageDraw
 
 TICKERS = ["AAPL", "NVDA", "TSLA"]
+SIZE = 32                # your panel: 16, 32 or 64 pixels
 
 
 def fetch(ticker):
@@ -14,7 +16,24 @@ def fetch(ticker):
     return closes, r["meta"]["chartPreviousClose"]
 
 
-if __name__ == "__main__":
+def render(ticker, closes, prev_close):
+    img = Image.new("RGB", (SIZE, SIZE))
+    d = ImageDraw.Draw(img)
+    lo, hi = min(closes), max(closes)
+    scale = (SIZE - 1) / ((hi - lo) or 1)
+    n = len(closes)
+    for x in range(SIZE):
+        y = round((hi - closes[round(x * (n - 1) / (SIZE - 1))]) * scale)
+        d.line([(x, y), (x, SIZE - 1)], fill=(0, 200, 0))
+    return img
+
+
+def preview():
     for t in TICKERS:
         closes, prev = fetch(t)
-        print(f"{t}  last {closes[-1]:.2f}  prev close {prev:.2f}")
+        render(t, closes, prev).resize((SIZE * 10, SIZE * 10), Image.NEAREST).save(f"preview-{t}.png")
+        print(f"preview-{t}.png  last {closes[-1]:.2f}  prev close {prev:.2f}")
+
+
+if __name__ == "__main__":
+    preview()
