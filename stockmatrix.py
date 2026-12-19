@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw
 TICKERS = ["AAPL", "NVDA", "TSLA"]
 SIZE = 32                # your panel: 16, 32 or 64 pixels
 SECONDS_PER_TICKER = 30
-GREEN, RED = (0, 200, 0), (220, 0, 0)
+GREEN, RED, GREY = (0, 200, 0), (220, 0, 0), (70, 70, 70)
 
 
 def fetch(ticker):
@@ -25,13 +25,15 @@ def fetch(ticker):
 def render(ticker, closes, prev_close):
     img = Image.new("RGB", (SIZE, SIZE))
     d = ImageDraw.Draw(img)
-    lo, hi = min(closes), max(closes)
+    lo, hi = min(closes + [prev_close]), max(closes + [prev_close])
     scale = (SIZE - 1) / ((hi - lo) or 1)
     n = len(closes)
     color = GREEN if closes[-1] >= prev_close else RED
     for x in range(SIZE):
         y = round((hi - closes[round(x * (n - 1) / (SIZE - 1))]) * scale)
         d.line([(x, y), (x, SIZE - 1)], fill=color)
+    yp = round((hi - prev_close) * scale)
+    d.point([(x, yp) for x in range(0, SIZE, 2)], fill=GREY)  # yesterday's close, dotted
     return img
 
 
