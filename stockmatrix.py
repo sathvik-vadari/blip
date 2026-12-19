@@ -12,6 +12,20 @@ SIZE = 32                # your panel: 16, 32 or 64 pixels
 SECONDS_PER_TICKER = 30
 GREEN, RED, GREY = (0, 200, 0), (220, 0, 0), (70, 70, 70)
 
+# 3x5 pixel font: one octal digit per row, 4 = left pixel, 2 = middle, 1 = right
+FONT = dict(zip("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.-%^", """
+    75557 26227 71747 71317 55711 74717 74757 71111 75757 75717
+    25755 65656 34443 65556 74647 74644 34553 55755 72227 11152 55655 44447 57755
+    65555 25552 65644 25563 65655 34216 72222 55557 55552 55775 55255 55222 71247
+    00004 00700 51245 25000""".split()))
+
+
+def text(d, x, y, s, fill):
+    for ch in s.upper():
+        for r, bits in enumerate(FONT.get(ch, "00000")):
+            d.point([(x + c, y + r) for c in range(3) if int(bits) >> (2 - c) & 1], fill=fill)
+        x += 2 if ch == "." else 4
+
 
 def fetch(ticker):
     """Today's 5-minute closes and yesterday's close, from Yahoo's chart endpoint."""
