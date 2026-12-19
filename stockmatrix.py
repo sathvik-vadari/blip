@@ -10,7 +10,9 @@ from PIL import Image, ImageDraw
 TICKERS = ["AAPL", "NVDA", "TSLA"]
 SIZE = 32                # your panel: 16, 32 or 64 pixels
 SECONDS_PER_TICKER = 30
-GREEN, RED, GREY = (0, 200, 0), (220, 0, 0), (70, 70, 70)
+# tune to taste: LEDs look brighter than screens
+GREEN, RED = (0, 190, 90), (230, 50, 50)
+DIM, MID, WHITE = (28, 28, 28), (110, 110, 110), (230, 230, 230)
 
 # 3x5 pixel font: one octal digit per row, 4 = left pixel, 2 = middle, 1 = right
 FONT = dict(zip("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.-%^", """
@@ -39,15 +41,14 @@ def fetch(ticker):
 def render(ticker, closes, prev_close):
     img = Image.new("RGB", (SIZE, SIZE))
     d = ImageDraw.Draw(img)
+    price, top = closes[-1], 1
     lo, hi = min(closes + [prev_close]), max(closes + [prev_close])
-    scale = (SIZE - 1) / ((hi - lo) or 1)
+    scale = (SIZE - 2 - top) / ((hi - lo) or 1)
+    y = lambda v: top + round((hi - v) * scale)
     n = len(closes)
-    color = GREEN if closes[-1] >= prev_close else RED
-    for x in range(SIZE):
-        y = round((hi - closes[round(x * (n - 1) / (SIZE - 1))]) * scale)
-        d.line([(x, y), (x, SIZE - 1)], fill=color)
-    yp = round((hi - prev_close) * scale)
-    d.point([(x, yp) for x in range(0, SIZE, 2)], fill=GREY)  # yesterday's close, dotted
+    d.point([(x, y(prev_close)) for x in range(0, SIZE, 2)], fill=DIM)  # yesterday's close, dotted
+    d.line([(x, y(closes[round(x * (n - 1) / (SIZE - 1))])) for x in range(SIZE)],
+           fill=GREEN if price >= prev_close else RED)
     return img
 
 
