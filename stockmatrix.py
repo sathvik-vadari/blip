@@ -42,7 +42,13 @@ async def run():
     png = os.path.join(tempfile.gettempdir(), "stockmatrix.png")
     while True:
         for t in TICKERS:
-            closes, prev = fetch(t)
+            try:
+                closes, prev = fetch(t)
+            except Exception as e:
+                print(f"{t}: fetch failed: {e}")
+                continue
+            if not closes:
+                continue
             render(t, closes, prev).save(png)
             await Upload().setMode(1)
             if await Upload().uploadProcessed(png, pixel_size=SIZE) is False:
