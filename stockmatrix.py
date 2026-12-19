@@ -40,8 +40,11 @@ def render(ticker, closes, prev_close):
 async def run():
     from idotmatrix import ConnectionManager, Image as Upload
     conn = ConnectionManager()
-    await conn.connectBySearch()
-    if not conn.address:
+    for _ in range(4):  # each scan lasts 5s and can miss the display's advert
+        await conn.connectBySearch()
+        if conn.address:
+            break
+    else:
         sys.exit("No iDotMatrix found. Is it on, and is the phone app closed? (it takes the only connection)")
     png = os.path.join(tempfile.gettempdir(), "stockmatrix.png")
     while True:
