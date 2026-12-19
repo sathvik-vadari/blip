@@ -4,7 +4,7 @@
   python stockmatrix.py            # cycle the tickers on the display
   python stockmatrix.py --preview  # no Bluetooth: write preview-<TICKER>.png files
 """
-import asyncio, json, os, sys, tempfile, urllib.parse, urllib.request
+import asyncio, json, logging, os, sys, tempfile, urllib.parse, urllib.request
 from PIL import Image, ImageDraw
 
 TICKERS = ["AAPL", "NVDA", "TSLA"]
@@ -39,6 +39,7 @@ def render(ticker, closes, prev_close):
 
 async def run():
     from idotmatrix import ConnectionManager, Image as Upload
+    logging.getLogger().setLevel(logging.INFO)  # the library turns on DEBUG for everything
     conn = ConnectionManager()
     for _ in range(4):  # each scan lasts 5s and can miss the display's advert
         await conn.connectBySearch()
