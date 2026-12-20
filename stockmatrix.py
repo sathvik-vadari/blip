@@ -85,6 +85,9 @@ async def run():
 
 
 def preview():
+    up, down = render("T", [1, 2, 3], 1), render("T", [3, 2, 1], 3)
+    assert up.getpixel((SIZE - 1, 15 if SIZE >= 32 else 1)) == GREEN and down.getpixel((SIZE - 1, SIZE - 2)) == RED
+    assert SIZE < 32 or up.getpixel((1, 8)) == WHITE  # top of the "3" in the price 3.00
     for t in TICKERS:
         closes, prev = fetch(t)
         render(t, closes, prev).resize((SIZE * 10, SIZE * 10), Image.NEAREST).save(f"preview-{t}.png")
