@@ -44,12 +44,14 @@ def render(ticker, closes, prev_close):
     price, top = closes[-1], 1
     if SIZE >= 32:  # 16px is too small for text
         text(d, 1, 1, ticker, MID)
-        top = 8
+        text(d, 1, 8, f"{price:.2f}" if price < 1000 else f"{price:.0f}", WHITE)
+        top = 15
     lo, hi = min(closes + [prev_close]), max(closes + [prev_close])
     scale = (SIZE - 2 - top) / ((hi - lo) or 1)
     y = lambda v: top + round((hi - v) * scale)
     n = len(closes)
     d.point([(x, y(prev_close)) for x in range(0, SIZE, 2)], fill=DIM)  # yesterday's close, dotted
+    # ponytail: the day's points are stretched across the width, so a morning chart fills the panel
     d.line([(x, y(closes[round(x * (n - 1) / (SIZE - 1))])) for x in range(SIZE)],
            fill=GREEN if price >= prev_close else RED)
     return img
