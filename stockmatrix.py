@@ -42,6 +42,9 @@ def render(ticker, closes, prev_close):
     img = Image.new("RGB", (SIZE, SIZE))
     d = ImageDraw.Draw(img)
     price, top = closes[-1], 1
+    if SIZE >= 32:  # 16px is too small for text
+        text(d, 1, 1, ticker, MID)
+        top = 8
     lo, hi = min(closes + [prev_close]), max(closes + [prev_close])
     scale = (SIZE - 2 - top) / ((hi - lo) or 1)
     y = lambda v: top + round((hi - v) * scale)
