@@ -28,3 +28,27 @@ def text(buf, x, y, s, color):
                 if int(bits) >> (2 - c) & 1:
                     pixel(buf, x + c, y + r, color)
         x += 2 if ch == "." else 4
+
+
+def render(ticker, closes, prev_close):
+    buf = bytearray(SIZE * ROW)
+    price, top = closes[-1], 15
+    text(buf, 1, 1, ticker, MID)
+    text(buf, 1, 8, "%.2f" % price if price < 1000 else "%.0f" % price, WHITE)
+    lo, hi = min(min(closes), prev_close), max(max(closes), prev_close)
+    scale = (SIZE - 2 - top) / ((hi - lo) or 1)
+    y = lambda v: top + round((hi - v) * scale)
+    for x in range(0, SIZE, 2):
+        pixel(buf, x, y(prev_close), DIM)  # yesterday's close, dotted
+    color = GREEN if price >= prev_close else RED
+    last = None
+    for x in range(SIZE):
+        # the day's points are stretched across the width, so a morning chart fills the panel
+        now = y(closes[round(x * (len(closes) - 1) / (SIZE - 1))])
+        if last is None:
+            last = now
+        n, step = abs(now - last), 1 if now > last else -1
+        for i in range(n + 1):  # join to the previous column, half of the climb in each
+            pixel(buf, x if 2 * i >= n else x - 1, last + i * step, color)
+        last = now
+    return buf
