@@ -90,3 +90,53 @@ def fetch(ticker):
         r.close()
     closes = [c for c in d["indicators"]["quote"][0].get("close", []) if c is not None]
     return closes or [d["meta"]["regularMarketPrice"]], d["meta"]["chartPreviousClose"]
+
+
+class Display:
+    """The iDotMatrix over Bluetooth LE. Any failure raises OSError."""
+
+    def __init__(self):
+        import bluetooth
+        self.uuid = bluetooth.UUID(0xFA02)
+        self.conn = None
+        self.ble = bluetooth.BLE()
+        self.ble.active(True)
+        self.ble.config(mtu=512)
+        self.ble.irq(self._irq)
+
+    def _irq(self, event, data):
+        if event == 5 and b"IDM-" in bytes(data[4]):  # scan result
+            self.addr = (data[0], bytes(data[1]))
+        elif event == 7:  # connected
+            self.conn = data[0]
+        elif event == 8:  # disconnected
+            self.conn = None
+        elif event == 11:  # characteristic found
+            self.handle = data[2]
+        elif event == 12:  # characteristic search finished
+            self.searched = True
+        elif event == 17:  # write acknowledged
+            self.acked = data[2] == 0
+        elif event == 21:  # packet size agreed
+            self.mtu = data[1]
+
+    def _wait(self, done, seconds, what):
+        end = time.ticks_add(time.ticks_ms(), seconds * 1000)
+        while not done():
+            if time.ticks_diff(end, time.ticks_ms()) < 0:
+                raise OSError("display: no " + what)
+            time.sleep_ms(10)
+
+    def connect(self):
+        self.addr = self.conn = self.handle = None
+        self.searched, self.mtu = False, 0
+        self.ble.gap_scan(20000, 60000, 30000, True)
+        self._wait(lambda: self.addr, 20, "display in range")
+        self.ble.gap_scan(None)
+        self.ble.gap_connect(*self.addr)
+        self._wait(lambda: self.conn is not None, 10, "connection")
+        self.ble.gattc_exchange_mtu(self.conn)
+        self._wait(lambda: self.mtu, 5, "packet size")
+        self.ble.gattc_discover_characteristics(self.conn, 1, 0xFFFF, self.uuid)
+        self._wait(lambda: self.searched and self.handle, 10, "image channel")
+        print("display connected, packet size", self.mtu)
