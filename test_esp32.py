@@ -27,4 +27,8 @@ random.seed(1)
 for _ in range(300):
     base = random.choice([0.5, 20, 340, 60000])
     same("TEST", [base * random.uniform(0.9, 1.1) for _ in range(random.randint(1, 78))], base)
+for t in mac.TICKERS:
+    closes, prev = board.fetch(t)
+    same(t, closes, prev)
+    print(t, closes[-1], prev, len(closes), "points")
 print("ok: identical to the Mac version")
