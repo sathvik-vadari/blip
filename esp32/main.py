@@ -72,3 +72,21 @@ def png(raw):
 def packet(image):
     """An image as the display wants it. One packet holds up to 4096 bytes; a 32x32 image is about 3200."""
     return struct.pack("<HBBBI", len(image) + 1, 0, 0, 0, len(image)) + image
+
+
+def fetch(ticker):
+    """Today's 5-minute closes and yesterday's close, from Yahoo's chart endpoint."""
+    import requests
+    # ponytail: MicroPython's requests doesn't check certificates. Fine for public prices,
+    # not for anything with a login (Spotify): pass an ssl context with a CA there.
+    r = requests.get("https://query1.finance.yahoo.com/v8/finance/chart/"
+                     + ticker.replace("^", "%5E") + "?range=1d&interval=5m",
+                     headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
+    try:
+        if r.status_code != 200:
+            raise OSError("HTTP %d" % r.status_code)
+        d = r.json()["chart"]["result"][0]
+    finally:
+        r.close()
+    closes = [c for c in d["indicators"]["quote"][0].get("close", []) if c is not None]
+    return closes or [d["meta"]["regularMarketPrice"]], d["meta"]["chartPreviousClose"]
