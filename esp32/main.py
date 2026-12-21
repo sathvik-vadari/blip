@@ -67,3 +67,8 @@ def png(raw):
               + struct.pack(">I", b << 16 | a))
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", SIZE, SIZE, 8, 2, 0, 0, 0))
             + chunk(b"IDAT", stored) + chunk(b"IEND", b""))
+
+
+def packet(image):
+    """An image as the display wants it. One packet holds up to 4096 bytes; a 32x32 image is about 3200."""
+    return struct.pack("<HBBBI", len(image) + 1, 0, 0, 0, len(image)) + image
