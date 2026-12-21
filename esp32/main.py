@@ -52,3 +52,18 @@ def render(ticker, closes, prev_close):
             pixel(buf, x if 2 * i >= n else x - 1, last + i * step, color)
         last = now
     return buf
+
+
+def png(raw):
+    """The smallest valid PNG writer: the board has no compressor, so the data is stored as is."""
+    def chunk(tag, data):
+        body = tag + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", binascii.crc32(body))
+    a, b = 1, 0
+    for v in raw:
+        a = (a + v) % 65521
+        b = (b + a) % 65521
+    stored = (b"\x78\x01\x01" + struct.pack("<HH", len(raw), len(raw) ^ 0xFFFF) + bytes(raw)
+              + struct.pack(">I", b << 16 | a))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", SIZE, SIZE, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", stored) + chunk(b"IEND", b""))
