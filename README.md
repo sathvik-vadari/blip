@@ -1,4 +1,4 @@
-# pixel-display
+# pixel-ticker
 
 Live stock charts on a 32×32 iDotMatrix pixel display.
 
