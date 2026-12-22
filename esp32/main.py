@@ -1,4 +1,8 @@
-"""Stock charts on an iDotMatrix 32x32 display, from an ESP32 running MicroPython."""
+"""Stock charts on an iDotMatrix 32x32 display, from an ESP32 running MicroPython.
+
+Starts by itself whenever the board has power. Settings are in config.py.
+Any failure it can't handle restarts the board, so it recovers without help.
+"""
 import binascii, struct, sys, time
 
 SIZE = 32
@@ -167,19 +171,29 @@ def run():
     else:
         raise OSError("no Wi-Fi: check config.py, and that the network is 2.4 GHz")
     print("wifi connected")
-    while True:
+    failures = 0
+    while failures < 10:
         for ticker in config.TICKERS:
             gc.collect()
             try:
                 closes, prev = fetch(ticker)
+                failures = 0
             except Exception as e:
+                failures += 1
                 print(ticker, "fetch failed:", repr(e))
                 time.sleep(5)
                 continue
             display.show(render(ticker, closes, prev))
             print(ticker, closes[-1], "free memory", gc.mem_free())
             time.sleep(config.SECONDS_PER_TICKER)
+    raise OSError("10 price fetches failed in a row")
 
 
 if __name__ == "__main__":
-    run()
+    try:
+        run()
+    except Exception as e:  # not Ctrl-C, so the board can still be stopped over USB
+        import machine
+        sys.print_exception(e)
+        time.sleep(5)
+        machine.reset()
