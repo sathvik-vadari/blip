@@ -11,7 +11,8 @@ import ticker as board
 
 
 def same(ticker, closes, prev):
-    data = bytes(board.packet(board.render(ticker, closes, prev)))
+    board.render(ticker, closes, prev)
+    data = bytes(board.packet())
     assert data[:9] == struct.pack("<HBBBI", len(data) - 8, 0, 0, 0, len(data) - 9)  # the display's header
     data = data[9:]
     img = Image.open(io.BytesIO(data))

@@ -1,5 +1,5 @@
 """The song screen: a small album cover with the name under it. Runs on the board and on a Mac."""
-from ticker import MID, ROW, SIZE, WHITE, pixel
+from ticker import MID, PICTURE, ROW, SIZE, WHITE, blank, pixel
 
 COVER = 18  # leaves room for two lines of text
 GAP = 12  # pixels between the end of a scrolling name and its next start
@@ -60,19 +60,19 @@ def lines(title, artist):
     return (title, WHITE), (artist, MID)
 
 
-def still(rgb, both):
-    """The picture with everything that stays still. rgb is the 32x32 cover, or None."""
-    buf = bytearray(SIZE * ROW)
+def draw(rgb, both):
+    """Fills PICTURE with the cover and the start of the text. rgb is the 32x32 cover, or None."""
+    blank()
     left = (SIZE - COVER) // 2
     for y in range(COVER if rgb else 0):
         for x in range(COVER):
             # each pixel is the average of the 2x2 cover pixels it lands on
             i = (y * SIZE // COVER * SIZE + x * SIZE // COVER) * 3
-            pixel(buf, left + x, y, [(rgb[i + c] + rgb[i + c + 3] + rgb[i + c + 96] + rgb[i + c + 99]) // 4 for c in range(3)])
+            pixel(PICTURE, left + x, y, [(rgb[i + c] + rgb[i + c + 3] + rgb[i + c + 96] + rgb[i + c + 99]) // 4 for c in range(3)])
     for n, (s, color) in enumerate(both):
         if width(s) <= SIZE:
-            text(buf, (SIZE - width(s)) // 2, 20 + 6 * n, s, color)
-    return buf
+            text(PICTURE, (SIZE - width(s)) // 2, 20 + 6 * n, s, color)
+    scroll(both, 0)
 
 
 def steps(both):
@@ -81,11 +81,13 @@ def steps(both):
     return range(2, longest + GAP + 2, 2) if longest > SIZE else ()
 
 
-def frame(still, both, step):
-    buf = bytearray(still)
+def scroll(both, step):
+    """Moves the lines that are too wide to the given step."""
     for n, (s, color) in enumerate(both):
         if width(s) > SIZE:
+            y = 20 + 6 * n
+            for i in range(y * ROW, (y + 4) * ROW):
+                PICTURE[i] = 0
             way = width(s) + GAP
             for x in (-min(step, way), way - min(step, way)):  # the line, and its next round behind it
-                text(buf, x, 20 + 6 * n, s, color)
-    return buf
+                text(PICTURE, x, y, s, color)

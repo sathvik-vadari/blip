@@ -25,26 +25,30 @@ cover = bytearray(bytes((200, 40, 90)) * SIZE * SIZE)
 rows = lambda buf: [bytes(buf[y * ROW + 1:(y + 1) * ROW]) for y in range(SIZE)]
 for title in ("Halo", "Blinding Lights", "Never Gonna Give You Up", ""):
     both = song.lines(title, "Rick Astley")
-    still = song.still(cover, both)
-    assert len(still) == SIZE * ROW and not any(still[::ROW])  # the PNG filter bytes stay 0
-    top = rows(still)[:song.COVER]
-    assert all(r == bytes(21) + bytes((200, 40, 90)) * song.COVER + bytes(21) for r in top)
+    song.draw(cover, both)
+    start = rows(song.PICTURE)
+    assert not any(song.PICTURE[::ROW])  # the PNG filter bytes stay 0
+    assert all(r == bytes(21) + bytes((200, 40, 90)) * song.COVER + bytes(21) for r in start[:song.COVER])
     steps = song.steps(both)
     assert bool(steps) == any(song.width(s) > SIZE for s, color in both), title
-    start = song.frame(still, both, 0)
+    seen = set()
     for step in steps:
-        assert rows(song.frame(still, both, step))[:20] == rows(start)[:20]  # only the text moves
-    if steps:
-        assert song.frame(still, both, steps[-1]) == start  # so the next round follows without a jump
+        song.scroll(both, step)
+        assert rows(song.PICTURE)[:20] == start[:20]  # only the text moves
+        seen.add(bytes(song.PICTURE))
+    assert len(seen) == len(steps)  # every step looks different
+    assert rows(song.PICTURE) == start  # the last one is the start, so the next round follows without a jump
 assert not song.steps(song.lines("Blinding Lights", "The Weeknd"))
-song.still(None, song.lines("Halo", "X"))  # no cover
+song.draw(None, song.lines("Halo", "X"))  # no cover
 
 if "--preview" in sys.argv:
     cover = bytearray(b"".join(bytes((x * 8, 60, y * 8)) for y in range(SIZE) for x in range(SIZE)))
     sheet = Image.new("RGB", (4 * 340, 330), (60, 60, 60))
     for i, (title, step) in enumerate((("Halo", 0), ("Blinding Lights", 0), ("Never Gonna Give You Up", 0), ("Never Gonna Give You Up", 40))):
         both = song.lines(title, "Rick Astley" if "Never" in title else "Beyonce")
-        img = Image.frombytes("RGB", (SIZE, SIZE), b"".join(rows(song.frame(song.still(cover, both), both, step))))
+        song.draw(cover, both)
+        song.scroll(both, step)
+        img = Image.frombytes("RGB", (SIZE, SIZE), b"".join(rows(song.PICTURE)))
         sheet.paste(img.resize((320, 320), Image.NEAREST), (i * 340 + 5, 5))
     sheet.save("preview-song.png")
 print("ok: song screen")

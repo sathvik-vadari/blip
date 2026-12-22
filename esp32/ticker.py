@@ -20,6 +20,38 @@ FONT = dict(zip("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.-%^+", """
     00004 00700 51245 25000 02720""".split()))
 
 
+# The packet for the display: a short header, then a PNG with its pixels stored uncompressed.
+# There is one for the whole run, because the board has little memory. Everything is drawn in PICTURE.
+PACKET = bytearray(57 + SIZE * ROW + 20)
+PICTURE = memoryview(PACKET)[57:57 + SIZE * ROW]
+
+
+def blank():
+    for i in range(len(PICTURE)):
+        PICTURE[i] = 0
+    return PICTURE
+
+
+def packet():
+    """Completes PACKET around the pixels in PICTURE: headers, lengths and checksums."""
+    n, out, end = len(PICTURE), PACKET, 57 + len(PICTURE)
+    struct.pack_into("<HBBBI", out, 0, len(out) - 8, 0, 0, 0, len(out) - 9)
+    out[9:25] = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR"
+    struct.pack_into(">IIBBBBB", out, 25, SIZE, SIZE, 8, 2, 0, 0, 0)
+    struct.pack_into(">I", out, 38, binascii.crc32(memoryview(out)[21:38]))
+    struct.pack_into(">I", out, 42, n + 11)
+    out[46:53] = b"IDAT\x78\x01\x01"
+    struct.pack_into("<HH", out, 53, n, n ^ 0xFFFF)
+    a, b = 1, 0
+    for v in PICTURE:
+        a = (a + v) % 65521
+        b = (b + a) % 65521
+    struct.pack_into(">HH", out, end, b, a)
+    struct.pack_into(">I", out, end + 4, binascii.crc32(memoryview(out)[46:end + 4]))
+    out[end + 8:] = b"\0\0\0\0IEND\xaeB`\x82"
+    return out
+
+
 def pixel(buf, x, y, color):
     if 0 <= x < SIZE and 0 <= y < SIZE:
         i = y * ROW + 1 + x * 3
@@ -36,7 +68,7 @@ def text(buf, x, y, s, color):
 
 
 def message(s):
-    buf = bytearray(SIZE * ROW)
+    buf = blank()
     text(buf, 1, 13, s, MID)
     return buf
 
@@ -46,7 +78,7 @@ def percent(new, old):
 
 
 def render(ticker, closes, prev_close, top_mover=False):
-    buf = bytearray(SIZE * ROW)
+    buf = blank()
     price, top = closes[-1], 15
     color = GREEN if price >= prev_close else RED
     if top_mover:
@@ -81,37 +113,13 @@ def changes(stocks, base, prices):
 
 
 def summary(stocks, base, prices):
-    buf = bytearray(SIZE * ROW)
+    buf = blank()
     y = 3
     for label, new, old in changes(stocks, base, prices):
         text(buf, 1, y, label, MID)
         text(buf, 1, y + 7, percent(new, old), GREEN if new >= old else RED)
         y += 15
     return buf
-
-
-def packet(raw):
-    """A picture as the display wants it: a short header, then a PNG with the pixels stored
-    uncompressed. Built in one buffer, because the board can't spare memory for copies."""
-    n = len(raw)
-    start = 57  # where the pixels go
-    out = bytearray(start + n + 20)
-    struct.pack_into("<HBBBI", out, 0, len(out) - 8, 0, 0, 0, len(out) - 9)
-    out[9:25] = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR"
-    struct.pack_into(">IIBBBBB", out, 25, SIZE, SIZE, 8, 2, 0, 0, 0)
-    struct.pack_into(">I", out, 38, binascii.crc32(memoryview(out)[21:38]))
-    struct.pack_into(">I", out, 42, n + 11)
-    out[46:53] = b"IDAT\x78\x01\x01"
-    struct.pack_into("<HH", out, 53, n, n ^ 0xFFFF)
-    out[start:start + n] = raw
-    a, b = 1, 0
-    for v in raw:
-        a = (a + v) % 65521
-        b = (b + a) % 65521
-    struct.pack_into(">HH", out, start + n, b, a)
-    struct.pack_into(">I", out, start + n + 4, binascii.crc32(memoryview(out)[46:start + n + 4]))
-    out[start + n + 8:] = b"\0\0\0\0IEND\xaeB`\x82"
-    return out
 
 
 def yahoo(path):
@@ -196,6 +204,8 @@ class Display:
         self.conn = None
 
     def connect(self):
+        import gc
+        gc.collect()  # Bluetooth keeps some memory, see online()
         self.ble.active(True)
         self.ble.config(mtu=512)
         self.ble.irq(self._irq)
@@ -228,16 +238,21 @@ class Display:
             if wait:
                 self._wait(lambda: self.acked, 5, "reply")
 
-    def show(self, buf):
+    def show(self):
+        """Sends PICTURE."""
         if self.conn is None:
             self.connect()
         self.write(b"\x05\x00\x04\x01\x01")  # image mode
-        self.write(packet(buf))
+        self.write(packet())
 
 
 def online(display, work, *args):
     """work(*args), which goes online. Next to Bluetooth a secure connection can run out
-    of memory, so the second try has Bluetooth off."""
+    of memory, so the second try has Bluetooth off.
+
+    A connection needs about 40 KB, which MicroPython borrows for other big jobs. gc.collect()
+    returns it only if nothing kept is in there, so anything that stays is made at the start,
+    or straight after a gc.collect()."""
     import gc
     for last_try in (False, True):
         gc.collect()
@@ -245,7 +260,8 @@ def online(display, work, *args):
             return work(*args)
         except Exception as e:
             # an OSError or ValueError with a text is an answer, such as "HTTP 404": it won't change
-            answer = isinstance(e, (OSError, ValueError)) and e.args and isinstance(e.args[0], str)
+            answer = isinstance(e, (OSError, ValueError)) and e.args and isinstance(e.args[0], str) \
+                and "certificate" not in e.args[0]  # a check that ran out of memory says it isn't trusted
             if last_try or answer:
                 raise
             print("retrying without bluetooth after", repr(e))
@@ -260,10 +276,19 @@ def now_playing(player):
     return player.now_playing()
 
 
+def decode(cover):
+    """The decoder is only in memory while it works."""
+    import jpeg
+    try:
+        return jpeg.decode(cover)
+    finally:
+        del sys.modules["jpeg"]
+
+
 def show_music(player, display, watchdog):
     """While something is playing, shows its cover and name. A name too wide for the screen scrolls."""
-    import gc, jpeg, song
-    current = still = None
+    import gc, song
+    current = None
     while True:
         try:
             playing = online(display, now_playing, player)
@@ -274,24 +299,22 @@ def show_music(player, display, watchdog):
             return
         new = playing[0].encode() != current
         if new:
-            still = rgb = None
+            gc.collect()
+            current, both = playing[0].encode(), song.lines(playing[1], playing[2])  # copies, see online()
             try:
-                rgb = jpeg.decode(online(display, player.cover, playing[3]))
+                rgb = decode(online(display, player.cover, playing[3]))
             except Exception as e:
                 print("no cover:", repr(e))
-            # MicroPython borrows memory for big jobs, and can return it only once nothing is left
-            # there. So clear up first, and keep copies: the originals may sit in borrowed memory.
-            gc.collect()
-            current = playing[0].encode()
-            both = song.lines(playing[1], playing[2])
-            still = song.still(rgb, both)
+                rgb = None
+            song.draw(rgb, both)
             print("new song")
         playing = rgb = None
         if new or display.conn is None:
-            display.show(song.frame(still, both, 0))
+            display.show()
         time.sleep(5)
         for step in song.steps(both):
-            display.write(packet(song.frame(still, both, step)), fast=True)
+            song.scroll(both, step)
+            display.write(packet(), fast=True)
             watchdog.feed()
         watchdog.feed()
 
@@ -306,7 +329,7 @@ def run():
     if config.AI_STOCKS:
         slides.append((draw_top_mover, config.AI_STOCKS))
     try:
-        import jpeg, song, spotify
+        import song, spotify
         player = spotify.Spotify()
     except (ImportError, OSError, ValueError):
         player = None  # not set up: stocks only
@@ -320,17 +343,19 @@ def run():
             break
         time.sleep_ms(500)
     else:
-        display.show(message("NO WIFI"))
+        message("NO WIFI")
+        display.show()
         time.sleep(30)
         raise OSError("no Wi-Fi: run setup_board.py --wifi, and use the 2.4 GHz network")
     print("wifi connected")
+    display.connect()
     failures = 0
     while failures < 10:
         for number, (draw, what) in enumerate(slides, 1):
             if player:
                 show_music(player, display, watchdog)
             try:
-                picture = online(display, draw, what)
+                online(display, draw, what)
                 failures = 0
             except Exception as e:
                 failures += 1
@@ -338,8 +363,7 @@ def run():
                 time.sleep(2)
             watchdog.feed()
             if not failures:
-                display.show(picture)
-                picture = None  # so its memory is free for the next request
+                display.show()
                 print("slide", number, "of", len(slides), "free memory", gc.mem_free())
                 watchdog.feed()
                 time.sleep(config.SECONDS_PER_SLIDE)

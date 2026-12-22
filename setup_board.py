@@ -49,7 +49,7 @@ while "--wifi" in sys.argv:
 os.chdir(os.path.join(HERE, "esp32"))
 files = [f for f in ("config.py", "watchlist.py", "main.py") if os.path.exists(f)]  # watchlist.py is optional
 with tempfile.TemporaryDirectory() as folder:
-    for name in ("https", "jpeg", "song", "spotify", "ticker"):  # compiled, to save the board's memory
+    for name in ("https", "jpeg", "roots", "song", "spotify", "ticker"):  # compiled, to save the board's memory
         files.append(os.path.join(folder, name + ".mpy"))
         if subprocess.run([sys.executable, "-m", "mpy_cross", name + ".py", "-o", files[-1]]).returncode:
             sys.exit("Could not compile the program. Run: pip install mpy-cross")
