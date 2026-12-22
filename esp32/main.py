@@ -34,6 +34,12 @@ def text(buf, x, y, s, color):
         x += 2 if ch == "." else 4
 
 
+def message(s):
+    buf = bytearray(SIZE * ROW)
+    text(buf, 1, 13, s, MID)
+    return buf
+
+
 def render(ticker, closes, prev_close):
     buf = bytearray(SIZE * ROW)
     price, top = closes[-1], 15
@@ -170,6 +176,8 @@ def run():
             break
         time.sleep_ms(500)
     else:
+        display.show(message("NO WIFI"))
+        time.sleep(30)
         raise OSError("no Wi-Fi: check config.py, and that the network is 2.4 GHz")
     print("wifi connected")
     failures = 0
