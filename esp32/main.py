@@ -152,3 +152,34 @@ class Display:
             self.connect()
         self.write(b"\x05\x00\x04\x01\x01")  # image mode
         self.write(packet(png(buf)))
+
+
+def run():
+    import config, gc, network
+    display = Display()
+    wifi = network.WLAN(network.STA_IF)
+    wifi.active(True)
+    wifi.connect(config.WIFI_NAME, config.WIFI_PASSWORD)
+    for _ in range(60):
+        if wifi.isconnected():
+            break
+        time.sleep_ms(500)
+    else:
+        raise OSError("no Wi-Fi: check config.py, and that the network is 2.4 GHz")
+    print("wifi connected")
+    while True:
+        for ticker in config.TICKERS:
+            gc.collect()
+            try:
+                closes, prev = fetch(ticker)
+            except Exception as e:
+                print(ticker, "fetch failed:", repr(e))
+                time.sleep(5)
+                continue
+            display.show(render(ticker, closes, prev))
+            print(ticker, closes[-1], "free memory", gc.mem_free())
+            time.sleep(config.SECONDS_PER_TICKER)
+
+
+if __name__ == "__main__":
+    run()
