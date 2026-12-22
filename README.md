@@ -2,6 +2,8 @@
 
 Live stock charts on a 32×32 iDotMatrix pixel display.
 
+![AAPL, NVDA and TSLA as shown on the display](docs/preview.png)
+
 Each screen shows the ticker, the current price and today's chart. The line is green
 if the price is up on yesterday's close and red if it is down. The dotted line is
 yesterday's close.
