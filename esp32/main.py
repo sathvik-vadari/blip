@@ -1,6 +1,7 @@
 """Stock charts on an iDotMatrix 32x32 display, from an ESP32 running MicroPython.
 
-Starts by itself whenever the board has power. Settings are in config.py.
+Starts by itself whenever the board has power. Settings are in config.py; the Wi-Fi login is in
+wifi_login.py, which setup_board.py writes to the board only.
 Any failure it can't handle restarts the board, so it recovers without help.
 """
 import binascii, struct, sys, time
@@ -165,12 +166,12 @@ class Display:
 
 
 def run():
-    import config, gc, machine, network
+    import config, gc, machine, network, wifi_login
     watchdog = machine.WDT(timeout=(config.SECONDS_PER_TICKER + 150) * 1000)  # restarts the board if anything hangs
     display = Display()
     wifi = network.WLAN(network.STA_IF)
     wifi.active(True)
-    wifi.connect(config.WIFI_NAME, config.WIFI_PASSWORD)
+    wifi.connect(wifi_login.NAME, wifi_login.PASSWORD)
     for _ in range(60):
         if wifi.isconnected():
             break
@@ -178,7 +179,7 @@ def run():
     else:
         display.show(message("NO WIFI"))
         time.sleep(30)
-        raise OSError("no Wi-Fi: check config.py, and that the network is 2.4 GHz")
+        raise OSError("no Wi-Fi: run setup_board.py --wifi, and use the 2.4 GHz network")
     print("wifi connected")
     failures = 0
     while failures < 10:
