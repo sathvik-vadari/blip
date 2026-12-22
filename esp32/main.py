@@ -243,20 +243,22 @@ def run():
     failures = 0
     while failures < 10:
         for number, (draw, what) in enumerate(slides, 1):
-            gc.collect()
-            try:
-                picture = draw(what)
-                failures = 0
-            except Exception as e:
-                failures += 1
-                print("slide", number, "failed:", repr(e))
-                time.sleep(5)
-                watchdog.feed()
-                continue
-            display.show(picture)
-            print("slide", number, "of", len(slides), "free memory", gc.mem_free())
+            for attempt in range(2):  # a secure connection can run out of memory: tidy up and retry
+                gc.collect()
+                try:
+                    picture = draw(what)
+                    failures = 0
+                    break
+                except Exception as e:
+                    failures += 1
+                    print("slide", number, "failed:", repr(e))
+                    time.sleep(2)
             watchdog.feed()
-            time.sleep(config.SECONDS_PER_SLIDE)
+            if not failures:
+                display.show(picture)
+                print("slide", number, "of", len(slides), "free memory", gc.mem_free())
+                watchdog.feed()
+                time.sleep(config.SECONDS_PER_SLIDE)
     raise OSError("10 slides failed in a row")
 
 
