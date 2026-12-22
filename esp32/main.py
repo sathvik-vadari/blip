@@ -159,7 +159,8 @@ class Display:
 
 
 def run():
-    import config, gc, network
+    import config, gc, machine, network
+    watchdog = machine.WDT(timeout=(config.SECONDS_PER_TICKER + 150) * 1000)  # restarts the board if anything hangs
     display = Display()
     wifi = network.WLAN(network.STA_IF)
     wifi.active(True)
@@ -182,9 +183,11 @@ def run():
                 failures += 1
                 print(ticker, "fetch failed:", repr(e))
                 time.sleep(5)
+                watchdog.feed()
                 continue
             display.show(render(ticker, closes, prev))
             print(ticker, closes[-1], "free memory", gc.mem_free())
+            watchdog.feed()
             time.sleep(config.SECONDS_PER_TICKER)
     raise OSError("10 price fetches failed in a row")
 
