@@ -146,3 +146,9 @@ class Display:
             self.acked = False
             self.ble.gattc_write(self.conn, self.handle, data[i:i + self.mtu - 3], 1)
             self._wait(lambda: self.acked, 5, "reply")
+
+    def show(self, buf):
+        if self.conn is None:
+            self.connect()
+        self.write(b"\x05\x00\x04\x01\x01")  # image mode
+        self.write(packet(png(buf)))
