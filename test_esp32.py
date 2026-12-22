@@ -31,4 +31,10 @@ for t in mac.TICKERS:
     closes, prev = board.fetch(t)
     same(t, closes, prev)
     print(t, closes[-1], prev, len(closes), "points")
+
+prices = {"A": (11, 10), "B": (6, 5)}  # weights 2 and 1: the index is 28, was 25, base 20
+got = [(label, board.percent(new, old)) for label, new, old in board.changes([("A", 2), ("B", 1)], 20, prices)]
+assert got == [("TODAY", "+12.00%"), ("TOTAL", "+40.00%")], got
+prices = board.fetch_prices(["NVDA", "AMD", "^NSEI"])
+assert set(prices) == {"NVDA", "AMD", "^NSEI"} and all(new > 0 and old > 0 for new, old in prices.values()), prices
 print("ok: identical to the Mac version")

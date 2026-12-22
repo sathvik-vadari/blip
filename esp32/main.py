@@ -9,15 +9,15 @@ import binascii, struct, sys, time
 SIZE = 32
 ROW = 1 + SIZE * 3  # one PNG scanline: filter byte, then RGB
 # tune to taste: LEDs look brighter than screens
-GREEN, RED = (0, 190, 90), (230, 50, 50)
+GREEN, RED, AMBER = (0, 190, 90), (230, 50, 50), (230, 150, 0)
 DIM, MID, WHITE = (28, 28, 28), (110, 110, 110), (230, 230, 230)
 
 # 3x5 pixel font: one octal digit per row, 4 = left pixel, 2 = middle, 1 = right
-FONT = dict(zip("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.-%^", """
+FONT = dict(zip("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.-%^+", """
     75557 26227 71747 71317 55711 74717 74757 71111 75757 75717
     25755 65656 34443 65556 74647 74644 34553 55755 72227 11152 55655 44447 57755
     65555 25552 65644 25563 65655 34216 72222 55557 55552 55775 55255 55222 71247
-    00004 00700 51245 25000""".split()))
+    00004 00700 51245 25000 02720""".split()))
 
 
 def pixel(buf, x, y, color):
@@ -41,17 +41,26 @@ def message(s):
     return buf
 
 
-def render(ticker, closes, prev_close):
+def percent(new, old):
+    return "%+.2f%%" % ((new / old - 1) * 100)
+
+
+def render(ticker, closes, prev_close, top_mover=False):
     buf = bytearray(SIZE * ROW)
     price, top = closes[-1], 15
-    text(buf, 1, 1, ticker, MID)
-    text(buf, 1, 8, "%.2f" % price if price < 1000 else "%.0f" % price, WHITE)
+    color = GREEN if price >= prev_close else RED
+    if top_mover:
+        text(buf, 1, 1, "AI", AMBER)
+        text(buf, 12, 1, ticker, MID)
+        text(buf, 1, 8, percent(price, prev_close), color)
+    else:
+        text(buf, 1, 1, ticker, MID)
+        text(buf, 1, 8, "%.2f" % price if price < 1000 else "%.0f" % price, WHITE)
     lo, hi = min(min(closes), prev_close), max(max(closes), prev_close)
     scale = (SIZE - 2 - top) / ((hi - lo) or 1)
     y = lambda v: top + round((hi - v) * scale)
     for x in range(0, SIZE, 2):
         pixel(buf, x, y(prev_close), DIM)  # yesterday's close, dotted
-    color = GREEN if price >= prev_close else RED
     last = None
     for x in range(SIZE):
         # the day's points are stretched across the width, so a morning chart fills the panel
@@ -62,6 +71,22 @@ def render(ticker, closes, prev_close):
         for i in range(n + 1):  # join to the previous column, half of the climb in each
             pixel(buf, x if 2 * i >= n else x - 1, last + i * step, color)
         last = now
+    return buf
+
+
+def changes(stocks, base, prices):
+    """The watchlist as one index: how far it is from yesterday, and from its base value."""
+    now = sum(weight * prices[t][0] for t, weight in stocks)
+    return ("TODAY", now, sum(weight * prices[t][1] for t, weight in stocks)), ("TOTAL", now, base)
+
+
+def summary(stocks, base, prices):
+    buf = bytearray(SIZE * ROW)
+    y = 3
+    for label, new, old in changes(stocks, base, prices):
+        text(buf, 1, y, label, MID)
+        text(buf, 1, y + 7, percent(new, old), GREEN if new >= old else RED)
+        y += 15
     return buf
 
 
@@ -85,22 +110,49 @@ def packet(image):
     return struct.pack("<HBBBI", len(image) + 1, 0, 0, 0, len(image)) + image
 
 
-def fetch(ticker):
-    """Today's 5-minute closes and yesterday's close, from Yahoo's chart endpoint."""
+def yahoo(path):
     import requests
     # ponytail: MicroPython's requests doesn't check certificates. Fine for public prices,
     # not for anything with a login (Spotify): pass an ssl context with a CA there.
-    r = requests.get("https://query1.finance.yahoo.com/v8/finance/chart/"
-                     + ticker.replace("^", "%5E") + "?range=1d&interval=5m",
+    r = requests.get("https://query1.finance.yahoo.com/v8/finance/" + path.replace("^", "%5E"),
                      headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
     try:
         if r.status_code != 200:
             raise OSError("HTTP %d" % r.status_code)
-        d = r.json()["chart"]["result"][0]
+        return r.json()
     finally:
         r.close()
+
+
+def fetch(ticker):
+    """Today's 5-minute closes and yesterday's close."""
+    d = yahoo("chart/" + ticker + "?range=1d&interval=5m")["chart"]["result"][0]
     closes = [c for c in d["indicators"]["quote"][0].get("close", []) if c is not None]
     return closes or [d["meta"]["regularMarketPrice"]], d["meta"]["chartPreviousClose"]
+
+
+def fetch_prices(tickers):
+    """{ticker: (price, yesterday's close)} for many stocks in one request."""
+    prices = {}
+    for t, d in yahoo("spark?range=1d&interval=1h&symbols=" + ",".join(tickers)).items():
+        closes = [c for c in d.get("close") or [] if c is not None]
+        if closes:
+            prices[t] = closes[-1], d["chartPreviousClose"]
+    return prices
+
+
+def draw_stock(ticker):
+    return render(ticker, *fetch(ticker))
+
+
+def draw_summary(watchlist):
+    return summary(watchlist.STOCKS, watchlist.BASE, fetch_prices([t for t, weight in watchlist.STOCKS]))
+
+
+def draw_top_mover(tickers):
+    prices = fetch_prices(tickers)
+    best = max(prices, key=lambda t: prices[t][0] / prices[t][1])
+    return render(best, *fetch(best), top_mover=True)
 
 
 class Display:
@@ -167,7 +219,14 @@ class Display:
 
 def run():
     import config, gc, machine, network, wifi_login
-    watchdog = machine.WDT(timeout=(config.SECONDS_PER_TICKER + 150) * 1000)  # restarts the board if anything hangs
+    try:
+        import watchlist
+        slides = [(draw_stock, t) for t, weight in watchlist.STOCKS] + [(draw_summary, watchlist)]
+    except ImportError:
+        slides = [(draw_stock, t) for t in config.TICKERS]
+    if config.AI_STOCKS:
+        slides.append((draw_top_mover, config.AI_STOCKS))
+    watchdog = machine.WDT(timeout=(config.SECONDS_PER_SLIDE + 150) * 1000)  # restarts the board if anything hangs
     display = Display()
     wifi = network.WLAN(network.STA_IF)
     wifi.active(True)
@@ -183,22 +242,22 @@ def run():
     print("wifi connected")
     failures = 0
     while failures < 10:
-        for ticker in config.TICKERS:
+        for number, (draw, what) in enumerate(slides, 1):
             gc.collect()
             try:
-                closes, prev = fetch(ticker)
+                picture = draw(what)
                 failures = 0
             except Exception as e:
                 failures += 1
-                print(ticker, "fetch failed:", repr(e))
+                print("slide", number, "failed:", repr(e))
                 time.sleep(5)
                 watchdog.feed()
                 continue
-            display.show(render(ticker, closes, prev))
-            print(ticker, closes[-1], "free memory", gc.mem_free())
+            display.show(picture)
+            print("slide", number, "of", len(slides), "free memory", gc.mem_free())
             watchdog.feed()
-            time.sleep(config.SECONDS_PER_TICKER)
-    raise OSError("10 price fetches failed in a row")
+            time.sleep(config.SECONDS_PER_SLIDE)
+    raise OSError("10 slides failed in a row")
 
 
 if __name__ == "__main__":
