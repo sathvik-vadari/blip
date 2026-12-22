@@ -140,3 +140,9 @@ class Display:
         self.ble.gattc_discover_characteristics(self.conn, 1, 0xFFFF, self.uuid)
         self._wait(lambda: self.searched and self.handle, 10, "image channel")
         print("display connected, packet size", self.mtu)
+
+    def write(self, data):
+        for i in range(0, len(data), self.mtu - 3):
+            self.acked = False
+            self.ble.gattc_write(self.conn, self.handle, data[i:i + self.mtu - 3], 1)
+            self._wait(lambda: self.acked, 5, "reply")
