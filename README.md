@@ -1,6 +1,9 @@
-# pixel-ticker
+# Blip
 
-Live stock charts on a 32×32 iDotMatrix pixel display.
+Blip is a little robot who lives in a 32×32 iDotMatrix pixel display. He shares it with live stock
+charts and the song playing on Spotify.
+
+![Blip bonks into the walls, bangs on the glass until it cracks, wipes it clean and waves](docs/blip.gif)
 
 ![AAPL, NVDA and TSLA as shown on the display](docs/preview.png)
 
@@ -76,9 +79,23 @@ It explains how to create a free app on Spotify's developer site, signs you in t
 browser, and stores the login only on the board. It can read what is playing and nothing
 else. Spotify logins last 6 months, so run it again after that.
 
+### Blip and the night
+
+```bash
+python setup_blip.py
+```
+
+This moves Blip in: he shows up twice in every round of charts, falls asleep at bedtime and wakes up in
+the morning. It deletes all pictures stored in the display, including ones from the phone app, so that
+he is its only screensaver.
+
+From 23:00 to 8:00 the display is dark. Switch it off and on to wake it for 10 minutes. The hours and
+the time zone are in `esp32/config.py`. What comes next is in [PLAN.md](PLAN.md).
+
 ## Tests
 
 - `python test_esp32.py`: the board draws exactly the same pixels as the computer version
+- `python test_blip.py`: Blip's animations are what the display needs
 - `python test_jpeg.py`: album covers come out like Pillow's
 - `python test_song.py`: the song screen's layout and scrolling
 - `python test_spotify.py`: Spotify's replies, logins and certificate checks
