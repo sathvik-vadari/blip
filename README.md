@@ -12,7 +12,7 @@ The display only has Bluetooth, so something else has to fetch the prices and se
 the picture. There are two ways to do that:
 
 - **From a computer:** `stockmatrix.py`
-- **On its own, 24/7:** an ESP32 board running `esp32/main.py`
+- **On its own, 24/7:** an ESP32 board running `esp32/ticker.py`
 
 ## From a computer
 
@@ -35,7 +35,7 @@ The ESP32-S2 has no Bluetooth and won't work.
    and install it. This erases the board.
 
    ```bash
-   pip install esptool mpremote
+   pip install esptool mpremote mpy-cross
    esptool erase-flash
    esptool --baud 460800 write-flash 0x1000 ESP32_GENERIC-*.bin
    ```
@@ -62,10 +62,29 @@ STOCKS = [("AAPL", 0.2), ("NVDA", 0.3)]  # ticker, weight
 BASE = 100                               # the index value to measure from
 ```
 
+### Spotify
+
+With Spotify Premium, the board can also show the song you are playing on any of your
+devices: the album cover, then the title and artist scrolling past. When you pause, the
+charts come back.
+
+```bash
+python setup_spotify.py
+```
+
+It explains how to create a free app on Spotify's developer site, signs you in through your
+browser, and stores the login only on the board. It can read what is playing and nothing
+else. Spotify logins last 6 months, so run it again after that.
+
 ## Tests
 
-`python test_esp32.py` checks that the board's program draws exactly the same pixels as
-the computer version. It needs an internet connection and `pip install requests`.
+- `python test_esp32.py`: the board draws exactly the same pixels as the computer version
+- `python test_jpeg.py`: album covers come out like Pillow's
+- `python test_scroll.py`: scrolling text matches the idotmatrix library's
+- `python test_spotify.py`: Spotify's replies, logins and certificate checks
+- `python test_setup_spotify.py`: the sign-in, without contacting Spotify
+
+They need `pip install requests pillow`, idotmatrix, and an internet connection.
 
 ## Credits
 
