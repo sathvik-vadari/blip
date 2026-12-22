@@ -1,8 +1,16 @@
 """The song screen: a small album cover with the name under it. Runs on the board and on a Mac."""
-from ticker import MID, ROW, SIZE, WHITE, pixel, text
+from ticker import MID, ROW, SIZE, WHITE, pixel
 
 COVER = 18  # leaves room for two lines of text
 GAP = 12  # pixels between the end of a scrolling name and its next start
+
+# 4-pixel-high letters, smaller than the charts' font: one octal digit per row, 4 = left pixel
+FONT = dict(zip("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.-+&',!?():/", """
+    7557 6222 6127 7317 5571 7616 4757 7122 7757 7571
+    2575 6656 7447 6556 7647 7644 7457 5755 4444 1157 5655 4447 7755 6555
+    7557 7574 7571 7565 3616 7222 5557 5552 5577 5225 5522 7247
+    0004 0600 2720 2720 4400 0044 4404 7302 2442 4224 0404 1224""".split()))
+NARROW = {"I": 1, ".": 1, "'": 1, ",": 1, "!": 1, ":": 1, "1": 2, "-": 2, "(": 2, ")": 2, " ": 2}  # the rest are 3 wide
 
 # Accented letters become plain ones, curly quotes and dashes straight ones.
 ACCENTED = "ÀÁÂÃÄÅĀĂĄàáâãäåāăąÇĆČçćčĎďÈÉÊËĒĖĘĚèéêëēėęěÌÍÎÏĪĮìíîïīįıŁłÑŃŇñńňÒÓÔÕÖØŌŐòóôõöøōőŘřŚŠŞśšşŤťÙÚÛÜŪŮŰŲùúûüūůűųÝŸýÿŹŻŽźżž‘’‚′“”„″‐‑‒–—―−\xa0"
@@ -24,7 +32,17 @@ def clean(text):
 
 
 def width(s):
-    return 4 * len(s) - 2 * s.count(".") - 1
+    return sum(NARROW.get(ch, 3) + 1 for ch in s.upper()) - 1
+
+
+def text(buf, x, y, s, color):
+    for ch in s.upper():
+        if -3 < x < SIZE:  # skip what is off the screen
+            for r, bits in enumerate(FONT.get(ch, "")):
+                for c in range(3):
+                    if int(bits) >> (2 - c) & 1:
+                        pixel(buf, x + c, y + r, color)
+        x += NARROW.get(ch, 3) + 1
 
 
 def lines(title, artist):
