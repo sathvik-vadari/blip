@@ -2,13 +2,12 @@
 
   python test_esp32.py
 """
-import importlib.util, io, random
+import io, random, sys
 from PIL import Image
 import stockmatrix as mac
 
-spec = importlib.util.spec_from_file_location("board", "esp32/main.py")
-board = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(board)
+sys.path.insert(0, "esp32")
+import ticker as board
 
 
 def same(ticker, closes, prev):

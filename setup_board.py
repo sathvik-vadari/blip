@@ -3,7 +3,7 @@
   python setup_board.py --wifi   # first time, or when the Wi-Fi changes
   python setup_board.py          # after editing anything in esp32/
 
-Needs mpremote (pip install mpremote).
+Needs mpremote and mpy-cross (pip install mpremote mpy-cross).
 """
 import getpass, os, subprocess, sys, tempfile
 
@@ -32,8 +32,6 @@ def board(*args, **options):
     return done
 
 
-files = [os.path.join(HERE, "esp32", f) for f in ("config.py", "watchlist.py", "main.py")]
-files = [f for f in files if os.path.exists(f)]  # watchlist.py is optional
 while "--wifi" in sys.argv:
     name = input("Wi-Fi name (2.4 GHz): ")
     password = getpass.getpass("Wi-Fi password (hidden, you can paste it): ")
@@ -48,6 +46,13 @@ while "--wifi" in sys.argv:
         print("Wi-Fi works.")
         break
     print(f"Didn't connect: {result}. Try again, or press Ctrl-C to stop.\n")
-board("cp", *files, ":")
+os.chdir(os.path.join(HERE, "esp32"))
+files = [f for f in ("config.py", "watchlist.py", "main.py") if os.path.exists(f)]  # watchlist.py is optional
+with tempfile.TemporaryDirectory() as folder:
+    for name in ("https", "jpeg", "scroll", "spotify", "ticker"):  # compiled, to save the board's memory
+        files.append(os.path.join(folder, name + ".mpy"))
+        if subprocess.run([sys.executable, "-m", "mpy_cross", name + ".py", "-o", files[-1]]).returncode:
+            sys.exit("Could not compile the program. Run: pip install mpy-cross")
+    board("cp", *files, ":")
 board("reset")
 print("Done. Charts should appear on the display within a minute.")

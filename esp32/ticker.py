@@ -111,17 +111,16 @@ def packet(image):
 
 
 def yahoo(path):
-    import requests
-    # ponytail: MicroPython's requests doesn't check certificates. Fine for public prices,
-    # not for anything with a login (Spotify): pass an ssl context with a CA there.
-    r = requests.get("https://query1.finance.yahoo.com/v8/finance/" + path.replace("^", "%5E"),
-                     headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
+    import https, json
+    # Public prices, so no certificate check: the charts then don't depend on the clock.
+    status, head, s = https.request("GET", "query1.finance.yahoo.com", "/v8/finance/" + path.replace("^", "%5E"),
+                                    "User-Agent: Mozilla/5.0\r\n", verify=False)
     try:
-        if r.status_code != 200:
-            raise OSError("HTTP %d" % r.status_code)
-        return r.json()
+        if status != 200:
+            raise OSError("HTTP %d" % status)
+        return json.load(s)
     finally:
-        r.close()
+        s.close()
 
 
 def fetch(ticker):
@@ -163,9 +162,6 @@ class Display:
         self.uuid = bluetooth.UUID(0xFA02)
         self.conn = None
         self.ble = bluetooth.BLE()
-        self.ble.active(True)
-        self.ble.config(mtu=512)
-        self.ble.irq(self._irq)
 
     def _irq(self, event, data):
         if event == 5 and b"IDM-" in bytes(data[4]):  # scan result
@@ -190,7 +186,15 @@ class Display:
                 raise OSError("display: no " + what)
             time.sleep_ms(10)
 
+    def off(self):
+        """Frees Bluetooth's memory. The display keeps its picture; the next show() reconnects."""
+        self.ble.active(False)
+        self.conn = None
+
     def connect(self):
+        self.ble.active(True)
+        self.ble.config(mtu=512)
+        self.ble.irq(self._irq)
         self.addr = self.conn = self.handle = None
         self.searched, self.mtu = False, 0
         self.ble.gap_scan(20000, 60000, 30000, True)
@@ -217,6 +221,63 @@ class Display:
         self.write(packet(png(buf)))
 
 
+def online(display, work, *args):
+    """work(*args), which goes online. Next to Bluetooth a secure connection can run out
+    of memory, so the second try has Bluetooth off."""
+    import gc
+    for last_try in (False, True):
+        gc.collect()
+        try:
+            return work(*args)
+        except Exception as e:
+            # an OSError or ValueError with a text is an answer, such as "HTTP 404": it won't change
+            answer = isinstance(e, (OSError, ValueError)) and e.args and isinstance(e.args[0], str)
+            if last_try or answer:
+                raise
+            print("retrying without bluetooth after", repr(e))
+            display.off()
+
+
+def now_playing(player):
+    if time.gmtime()[0] < 2026:  # certificates have dates, so the clock must be right
+        import ntptime
+        ntptime.host, ntptime.timeout = "time.google.com", 3
+        ntptime.settime()
+    return player.now_playing()
+
+
+def show_music(player, display, watchdog):
+    """While something is playing, take turns between its cover and its scrolling title."""
+    import gc, jpeg, scroll
+    current = None
+    while True:
+        try:
+            song = online(display, now_playing, player)
+        except Exception as e:  # music is an extra: carry on with the stocks
+            print("spotify failed:", repr(e))
+            return
+        if not song:
+            return
+        if song[0] != current:
+            current, title, artist, cover = song
+            try:
+                rgb = jpeg.decode(online(display, player.cover, cover))
+                picture = bytearray(SIZE * ROW)
+                for y in range(SIZE):
+                    picture[y * ROW + 1:(y + 1) * ROW] = rgb[y * SIZE * 3:(y + 1) * SIZE * 3]
+            except Exception as e:
+                print("no cover:", repr(e))
+                picture = message("MUSIC")
+            words = scroll.packet(title + " - " + artist, WHITE)
+            print("new song, free memory", gc.mem_free())
+        display.show(picture)
+        time.sleep(8)
+        if words:
+            display.write(words)
+            time.sleep(12)
+        watchdog.feed()
+
+
 def run():
     import config, gc, machine, network, wifi_login
     try:
@@ -226,6 +287,11 @@ def run():
         slides = [(draw_stock, t) for t in config.TICKERS]
     if config.AI_STOCKS:
         slides.append((draw_top_mover, config.AI_STOCKS))
+    try:
+        import jpeg, scroll, spotify
+        player = spotify.Spotify()
+    except (ImportError, OSError, ValueError):
+        player = None  # not set up: stocks only
     watchdog = machine.WDT(timeout=(config.SECONDS_PER_SLIDE + 150) * 1000)  # restarts the board if anything hangs
     display = Display()
     wifi = network.WLAN(network.STA_IF)
@@ -243,16 +309,15 @@ def run():
     failures = 0
     while failures < 10:
         for number, (draw, what) in enumerate(slides, 1):
-            for attempt in range(2):  # a secure connection can run out of memory: tidy up and retry
-                gc.collect()
-                try:
-                    picture = draw(what)
-                    failures = 0
-                    break
-                except Exception as e:
-                    failures += 1
-                    print("slide", number, "failed:", repr(e))
-                    time.sleep(2)
+            if player:
+                show_music(player, display, watchdog)
+            try:
+                picture = online(display, draw, what)
+                failures = 0
+            except Exception as e:
+                failures += 1
+                print("slide", number, "failed:", repr(e))
+                time.sleep(2)
             watchdog.feed()
             if not failures:
                 display.show(picture)
@@ -262,7 +327,7 @@ def run():
     raise OSError("10 slides failed in a row")
 
 
-if __name__ == "__main__":
+def start():
     try:
         run()
     except Exception as e:  # not Ctrl-C, so the board can still be stopped over USB
