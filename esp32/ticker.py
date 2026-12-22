@@ -4,12 +4,14 @@ Starts by itself whenever the board has power. Settings are in config.py; the Wi
 wifi_login.py, which setup_board.py writes to the board only.
 Any failure it can't handle restarts the board, so it recovers without help.
 """
-import binascii, struct, sys, time
+import binascii, os, struct, sys, time
 
 SIZE = 32
 ROW = 1 + SIZE * 3  # one PNG scanline: filter byte, then RGB
 # tune to taste: LEDs look brighter than screens
 GREEN, RED, AMBER = (0, 190, 90), (230, 50, 50), (230, 150, 0)
+OWN_SCREENS = b"\x05\x00\x04\x01\x00"  # leaves drawing mode: the display plays what is stored in it
+IDLE_SECONDS, NIGHT_SECONDS, MORNING_SECONDS = 33.5, 13.5, 10.5  # how long the GIFs in blip/ play
 DIM, MID, WHITE = (28, 28, 28), (110, 110, 110), (230, 230, 230)
 
 # 3x5 pixel font: one octal digit per row, 4 = left pixel, 2 = middle, 1 = right
@@ -198,6 +200,10 @@ class Display:
                 raise OSError("display: no " + what)
             time.sleep_ms(10)
 
+    def wake(self):
+        import config
+        self.awake_until = time.time() + config.AWAKE_MINUTES * 60
+
     def off(self):
         """Frees Bluetooth's memory. The display keeps its picture; the next show() reconnects."""
         self.ble.active(False)
@@ -268,12 +274,75 @@ def online(display, work, *args):
             display.off()
 
 
-def now_playing(player):
-    if time.gmtime()[0] < 2026:  # certificates have dates, so the clock must be right
+def set_clock():
+    if time.gmtime()[0] < 2026:  # it starts at 2000 when the board gets power
         import ntptime
         ntptime.host, ntptime.timeout = "time.google.com", 3
         ntptime.settime()
+
+
+def now_playing(player):
+    set_clock()  # certificates have dates, so the clock must be right
     return player.now_playing()
+
+
+def play(display, name, seconds):
+    """Sends one of Blip's animations, which the display then plays by itself. Does nothing
+    without setup_blip.py."""
+    try:
+        f = open(name + ".bin", "rb")
+    except OSError:
+        return
+    with f:
+        display.write(OWN_SCREENS)
+        while True:
+            head = f.read(2)
+            if not head:
+                break
+            display.write(head)
+            left = (head[0] | head[1] << 8) - 2
+            while left:
+                piece = f.read(min(left, 509))
+                display.write(piece)
+                left -= len(piece)
+            time.sleep_ms(100)  # it needs up to 20 ms before the next part
+    time.sleep(seconds)
+
+
+def is_night(hour, night):
+    start, end = night
+    return start <= hour < end if start < end else hour >= start or hour < end
+
+
+def sleep_at_night(display, watchdog):
+    """Keeps the display black at night. Switching it off and on wakes it for a while, and so does
+    the board's BOOT button. Returns whether it slept.
+
+    Black rather than the screen-off command, after which the display's power button would only
+    light the screen: it wouldn't restart, and that is the only sign of a button the board gets."""
+    import config, machine
+    boot = machine.Pin(0, machine.Pin.IN, machine.Pin.PULL_UP)
+    rounds = 0
+    while config.NIGHT and time.gmtime()[0] >= 2026 and time.time() > display.awake_until \
+            and is_night(time.gmtime(time.time() + int(config.UTC_OFFSET * 3600))[3], config.NIGHT):
+        if rounds == 0:
+            print("good night")
+            play(display, "night", NIGHT_SECONDS)
+        if display.conn is None:  # it was switched off, and this waits until it is on again
+            display.connect()
+            display.wake()
+        elif not boot.value():
+            display.wake()
+        elif rounds % 60 == 0:  # every 30 seconds, in case its other button lit up its own screens
+            blank()
+            display.show()
+        rounds += 1
+        watchdog.feed()
+        time.sleep_ms(500)
+    if rounds:
+        print("good morning")
+        play(display, "morning", MORNING_SECONDS)
+    return rounds > 0
 
 
 def decode(cover):
@@ -290,6 +359,8 @@ def show_music(player, display, watchdog):
     import gc, song
     current = None
     while True:
+        if sleep_at_night(display, watchdog):
+            current = None  # draw the song again
         try:
             playing = online(display, now_playing, player)
         except Exception as e:  # music is an extra: carry on with the stocks
@@ -309,8 +380,7 @@ def show_music(player, display, watchdog):
             song.draw(rgb, both)
             print("new song")
         playing = rgb = None
-        if new or display.conn is None:
-            display.show()
+        display.show()  # every time, because the display's button switches to its own screens
         time.sleep(5)
         for step in song.steps(both):
             song.scroll(both, step)
@@ -350,10 +420,19 @@ def run():
         time.sleep(30)
         raise OSError("no Wi-Fi: run setup_board.py --wifi, and use the 2.4 GHz network")
     print("wifi connected")
+    try:
+        set_clock()
+    except OSError as e:
+        print("clock:", repr(e))  # now_playing() tries again
     display.connect()
+    display.wake()  # the display or the board was just switched on, so show something
+    display.write(b"\x05\x00\x07\x01\x01")  # it may still be asleep from before a restart
+    blip = "night.bin" in os.listdir()
+    play(display, "morning", MORNING_SECONDS)
     failures = 0
     while failures < 10:
         for number, (draw, what) in enumerate(slides, 1):
+            sleep_at_night(display, watchdog)
             if player:
                 show_music(player, display, watchdog)
             try:
@@ -369,6 +448,10 @@ def run():
                 print("slide", number, "of", len(slides), "free memory", gc.mem_free())
                 watchdog.feed()
                 time.sleep(config.SECONDS_PER_SLIDE)
+            if blip and number in (len(slides) // 2, len(slides)):
+                display.write(OWN_SCREENS)  # where setup_blip.py put Blip
+                time.sleep(IDLE_SECONDS)
+                watchdog.feed()
     raise OSError("10 slides failed in a row")
 
 

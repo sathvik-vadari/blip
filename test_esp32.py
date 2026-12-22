@@ -34,6 +34,9 @@ for t in mac.TICKERS:
     same(t, closes, prev)
     print(t, closes[-1], prev, len(closes), "points")
 
+assert [h for h in range(24) if board.is_night(h, (23, 8))] == [0, 1, 2, 3, 4, 5, 6, 7, 23]
+assert [h for h in range(24) if board.is_night(h, (1, 3))] == [1, 2]
+
 prices = {"A": (11, 10), "B": (6, 5)}  # weights 2 and 1: the index is 28, was 25, base 20
 got = [(label, board.percent(new, old)) for label, new, old in board.changes([("A", 2), ("B", 1)], 20, prices)]
 assert got == [("TODAY", "+12.00%"), ("TOTAL", "+40.00%")], got
