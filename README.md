@@ -65,8 +65,8 @@ BASE = 100                               # the index value to measure from
 ### Spotify
 
 With Spotify Premium, the board can also show the song you are playing on any of your
-devices: the album cover, then the title and artist scrolling past. When you pause, the
-charts come back.
+devices: the album cover with the name under it. A name too long for the screen scrolls.
+When you pause, the charts come back.
 
 ```bash
 python setup_spotify.py
@@ -80,11 +80,11 @@ else. Spotify logins last 6 months, so run it again after that.
 
 - `python test_esp32.py`: the board draws exactly the same pixels as the computer version
 - `python test_jpeg.py`: album covers come out like Pillow's
-- `python test_scroll.py`: scrolling text matches the idotmatrix library's
+- `python test_song.py`: the song screen's layout and scrolling
 - `python test_spotify.py`: Spotify's replies, logins and certificate checks
 - `python test_setup_spotify.py`: the sign-in, without contacting Spotify
 
-They need `pip install requests pillow`, idotmatrix, and an internet connection.
+They need `pip install requests pillow` and an internet connection.
 
 ## Credits
 
