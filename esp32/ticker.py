@@ -13,11 +13,11 @@ GREEN, RED, AMBER = (0, 190, 90), (230, 50, 50), (230, 150, 0)
 DIM, MID, WHITE = (28, 28, 28), (110, 110, 110), (230, 230, 230)
 
 # 3x5 pixel font: one octal digit per row, 4 = left pixel, 2 = middle, 1 = right
-FONT = dict(zip("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.-%^+',!?&():/", """
+FONT = dict(zip("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.-%^+", """
     75557 26227 71747 71317 55711 74717 74757 71111 75757 75717
     25755 65656 34443 65556 74647 74644 34553 55755 72227 11152 55655 44447 57755
     65555 25552 65644 25563 65655 34216 72222 55557 55552 55775 55255 55222 71247
-    00004 00700 51245 25000 02720 22000 00024 22202 71302 25253 12221 42224 02020 11244""".split()))
+    00004 00700 51245 25000 02720""".split()))
 
 
 def pixel(buf, x, y, color):
@@ -28,7 +28,7 @@ def pixel(buf, x, y, color):
 
 def text(buf, x, y, s, color):
     for ch in s.upper():
-        for r, bits in enumerate(FONT.get(ch, "00000") if -3 < x < SIZE else ""):  # skip what is off the screen
+        for r, bits in enumerate(FONT.get(ch, "00000")):
             for c in range(3):
                 if int(bits) >> (2 - c) & 1:
                     pixel(buf, x + c, y + r, color)
@@ -90,24 +90,28 @@ def summary(stocks, base, prices):
     return buf
 
 
-def png(raw):
-    """The smallest valid PNG writer: the board has no compressor, so the data is stored as is."""
-    def chunk(tag, data):
-        body = tag + data
-        return struct.pack(">I", len(data)) + body + struct.pack(">I", binascii.crc32(body))
+def packet(raw):
+    """A picture as the display wants it: a short header, then a PNG with the pixels stored
+    uncompressed. Built in one buffer, because the board can't spare memory for copies."""
+    n = len(raw)
+    start = 57  # where the pixels go
+    out = bytearray(start + n + 20)
+    struct.pack_into("<HBBBI", out, 0, len(out) - 8, 0, 0, 0, len(out) - 9)
+    out[9:25] = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR"
+    struct.pack_into(">IIBBBBB", out, 25, SIZE, SIZE, 8, 2, 0, 0, 0)
+    struct.pack_into(">I", out, 38, binascii.crc32(memoryview(out)[21:38]))
+    struct.pack_into(">I", out, 42, n + 11)
+    out[46:53] = b"IDAT\x78\x01\x01"
+    struct.pack_into("<HH", out, 53, n, n ^ 0xFFFF)
+    out[start:start + n] = raw
     a, b = 1, 0
     for v in raw:
         a = (a + v) % 65521
         b = (b + a) % 65521
-    stored = (b"\x78\x01\x01" + struct.pack("<HH", len(raw), len(raw) ^ 0xFFFF) + bytes(raw)
-              + struct.pack(">I", b << 16 | a))
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", SIZE, SIZE, 8, 2, 0, 0, 0))
-            + chunk(b"IDAT", stored) + chunk(b"IEND", b""))
-
-
-def packet(image):
-    """An image as the display wants it. One packet holds up to 4096 bytes; a 32x32 image is about 3200."""
-    return struct.pack("<HBBBI", len(image) + 1, 0, 0, 0, len(image)) + image
+    struct.pack_into(">HH", out, start + n, b, a)
+    struct.pack_into(">I", out, start + n + 4, binascii.crc32(memoryview(out)[46:start + n + 4]))
+    out[start + n + 8:] = b"\0\0\0\0IEND\xaeB`\x82"
+    return out
 
 
 def yahoo(path):
@@ -228,7 +232,7 @@ class Display:
         if self.conn is None:
             self.connect()
         self.write(b"\x05\x00\x04\x01\x01")  # image mode
-        self.write(packet(png(buf)))
+        self.write(packet(buf))
 
 
 def online(display, work, *args):
@@ -258,8 +262,8 @@ def now_playing(player):
 
 def show_music(player, display, watchdog):
     """While something is playing, shows its cover and name. A name too wide for the screen scrolls."""
-    import jpeg, song
-    current = None
+    import gc, jpeg, song
+    current = still = None
     while True:
         try:
             playing = online(display, now_playing, player)
@@ -268,23 +272,26 @@ def show_music(player, display, watchdog):
             return
         if not playing:
             return
-        new = playing[0] != current
+        new = playing[0].encode() != current
         if new:
-            current, title, artist, cover = playing
+            still = rgb = None
             try:
-                rgb = jpeg.decode(online(display, player.cover, cover))
+                rgb = jpeg.decode(online(display, player.cover, playing[3]))
             except Exception as e:
                 print("no cover:", repr(e))
-                rgb = None
-            both = song.lines(title, artist)
+            # MicroPython borrows memory for big jobs, and can return it only once nothing is left
+            # there. So clear up first, and keep copies: the originals may sit in borrowed memory.
+            gc.collect()
+            current = playing[0].encode()
+            both = song.lines(playing[1], playing[2])
             still = song.still(rgb, both)
-            rgb = None
             print("new song")
+        playing = rgb = None
         if new or display.conn is None:
             display.show(song.frame(still, both, 0))
         time.sleep(5)
         for step in song.steps(both):
-            display.write(packet(png(song.frame(still, both, step))), fast=True)
+            display.write(packet(song.frame(still, both, step)), fast=True)
             watchdog.feed()
         watchdog.feed()
 
@@ -332,6 +339,7 @@ def run():
             watchdog.feed()
             if not failures:
                 display.show(picture)
+                picture = None  # so its memory is free for the next request
                 print("slide", number, "of", len(slides), "free memory", gc.mem_free())
                 watchdog.feed()
                 time.sleep(config.SECONDS_PER_SLIDE)

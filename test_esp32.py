@@ -2,7 +2,7 @@
 
   python test_esp32.py
 """
-import io, random, sys
+import io, random, struct, sys
 from PIL import Image
 import stockmatrix as mac
 
@@ -11,7 +11,9 @@ import ticker as board
 
 
 def same(ticker, closes, prev):
-    data = board.png(board.render(ticker, closes, prev))
+    data = bytes(board.packet(board.render(ticker, closes, prev)))
+    assert data[:9] == struct.pack("<HBBBI", len(data) - 8, 0, 0, 0, len(data) - 9)  # the display's header
+    data = data[9:]
     img = Image.open(io.BytesIO(data))
     img.load()  # decodes, so it also checks the PNG's checksums
     assert img.mode == "RGB" and len(data) <= 4096, (img.mode, len(data))
