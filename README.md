@@ -41,7 +41,7 @@ The ESP32-S2 has no Bluetooth and won't work.
    ```
 
 2. Copy the program over. It asks for your Wi-Fi name and password, which are stored
-   only on the board. Use a 2.4 GHz network.
+   only on the board, and checks that they work. Use a 2.4 GHz network.
 
    ```bash
    python setup_board.py --wifi
