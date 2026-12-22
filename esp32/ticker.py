@@ -13,11 +13,11 @@ GREEN, RED, AMBER = (0, 190, 90), (230, 50, 50), (230, 150, 0)
 DIM, MID, WHITE = (28, 28, 28), (110, 110, 110), (230, 230, 230)
 
 # 3x5 pixel font: one octal digit per row, 4 = left pixel, 2 = middle, 1 = right
-FONT = dict(zip("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.-%^+", """
+FONT = dict(zip("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.-%^+',!?&():/", """
     75557 26227 71747 71317 55711 74717 74757 71111 75757 75717
     25755 65656 34443 65556 74647 74644 34553 55755 72227 11152 55655 44447 57755
     65555 25552 65644 25563 65655 34216 72222 55557 55552 55775 55255 55222 71247
-    00004 00700 51245 25000 02720""".split()))
+    00004 00700 51245 25000 02720 22000 00024 22202 71302 25253 12221 42224 02020 11244""".split()))
 
 
 def pixel(buf, x, y, color):
@@ -28,7 +28,7 @@ def pixel(buf, x, y, color):
 
 def text(buf, x, y, s, color):
     for ch in s.upper():
-        for r, bits in enumerate(FONT.get(ch, "00000")):
+        for r, bits in enumerate(FONT.get(ch, "00000") if -3 < x < SIZE else ""):  # skip what is off the screen
             for c in range(3):
                 if int(bits) >> (2 - c) & 1:
                     pixel(buf, x + c, y + r, color)
@@ -200,7 +200,7 @@ class Display:
         self.ble.gap_scan(20000, 60000, 30000, True)
         self._wait(lambda: self.addr, 20, "display in range")
         self.ble.gap_scan(None)
-        self.ble.gap_connect(*self.addr)
+        self.ble.gap_connect(self.addr[0], self.addr[1], 5000, 7500, 15000)  # talk every 7.5 to 15 ms: twice as fast
         self._wait(lambda: self.conn is not None, 10, "connection")
         self.ble.gattc_exchange_mtu(self.conn)
         self._wait(lambda: self.mtu, 5, "packet size")
@@ -208,11 +208,21 @@ class Display:
         self._wait(lambda: self.searched and self.handle, 10, "image channel")
         print("display connected, packet size", self.mtu)
 
-    def write(self, data):
+    def write(self, data, fast=False):
+        """fast waits for a reply to the last piece only, for moving pictures."""
         for i in range(0, len(data), self.mtu - 3):
             self.acked = False
-            self.ble.gattc_write(self.conn, self.handle, data[i:i + self.mtu - 3], 1)
-            self._wait(lambda: self.acked, 5, "reply")
+            wait = not fast or i + self.mtu - 3 >= len(data)
+            while True:
+                try:
+                    self.ble.gattc_write(self.conn, self.handle, data[i:i + self.mtu - 3], 1 if wait else 0)
+                    break
+                except OSError:  # Bluetooth is still busy with the earlier pieces
+                    if not fast or self.conn is None:
+                        raise
+                    time.sleep_ms(5)
+            if wait:
+                self._wait(lambda: self.acked, 5, "reply")
 
     def show(self, buf):
         if self.conn is None:
@@ -247,34 +257,35 @@ def now_playing(player):
 
 
 def show_music(player, display, watchdog):
-    """While something is playing, take turns between its cover and its scrolling title."""
-    import gc, jpeg, scroll
+    """While something is playing, shows its cover and name. A name too wide for the screen scrolls."""
+    import jpeg, song
     current = None
     while True:
         try:
-            song = online(display, now_playing, player)
+            playing = online(display, now_playing, player)
         except Exception as e:  # music is an extra: carry on with the stocks
             print("spotify failed:", repr(e))
             return
-        if not song:
+        if not playing:
             return
-        if song[0] != current:
-            current, title, artist, cover = song
+        new = playing[0] != current
+        if new:
+            current, title, artist, cover = playing
             try:
                 rgb = jpeg.decode(online(display, player.cover, cover))
-                picture = bytearray(SIZE * ROW)
-                for y in range(SIZE):
-                    picture[y * ROW + 1:(y + 1) * ROW] = rgb[y * SIZE * 3:(y + 1) * SIZE * 3]
             except Exception as e:
                 print("no cover:", repr(e))
-                picture = message("MUSIC")
-            words = scroll.packet(title + " - " + artist, WHITE)
-            print("new song, free memory", gc.mem_free())
-        display.show(picture)
-        time.sleep(8)
-        if words:
-            display.write(words)
-            time.sleep(12)
+                rgb = None
+            both = song.lines(title, artist)
+            still = song.still(rgb, both)
+            rgb = None
+            print("new song")
+        if new or display.conn is None:
+            display.show(song.frame(still, both, 0))
+        time.sleep(5)
+        for step in song.steps(both):
+            display.write(packet(png(song.frame(still, both, step))), fast=True)
+            watchdog.feed()
         watchdog.feed()
 
 
@@ -288,7 +299,7 @@ def run():
     if config.AI_STOCKS:
         slides.append((draw_top_mover, config.AI_STOCKS))
     try:
-        import jpeg, scroll, spotify
+        import jpeg, song, spotify
         player = spotify.Spotify()
     except (ImportError, OSError, ValueError):
         player = None  # not set up: stocks only
