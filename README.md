@@ -50,7 +50,17 @@ The ESP32-S2 has no Bluetooth and won't work.
 3. Move the board to any USB charger near the display. It starts by itself, and
    restarts if something goes wrong.
 
-To change the tickers, edit `esp32/config.py` and run `python setup_board.py`.
+The board shows one slide per stock of interest, then the AI or chip stock that is up the
+most today. To change the lists or the timing, edit `esp32/config.py` and run
+`python setup_board.py`.
+
+For one more slide that follows your list as a single index, create `esp32/watchlist.py`.
+It replaces the tickers in `config.py`, and git ignores it:
+
+```python
+STOCKS = [("AAPL", 0.2), ("NVDA", 0.3)]  # ticker, weight
+BASE = 100                               # the index value to measure from
+```
 
 ## Tests
 
