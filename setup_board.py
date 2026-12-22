@@ -1,7 +1,7 @@
 """Copies the program and settings to the ESP32 over USB, then restarts it.
 
   python setup_board.py --wifi   # first time, or when the Wi-Fi changes
-  python setup_board.py          # after editing esp32/config.py or esp32/main.py
+  python setup_board.py          # after editing anything in esp32/
 
 Needs mpremote (pip install mpremote).
 """
@@ -32,7 +32,8 @@ def board(*args, **options):
     return done
 
 
-files = [os.path.join(HERE, "esp32", f) for f in ("config.py", "main.py")]
+files = [os.path.join(HERE, "esp32", f) for f in ("config.py", "watchlist.py", "main.py")]
+files = [f for f in files if os.path.exists(f)]  # watchlist.py is optional
 while "--wifi" in sys.argv:
     name = input("Wi-Fi name (2.4 GHz): ")
     password = getpass.getpass("Wi-Fi password (hidden, you can paste it): ")
