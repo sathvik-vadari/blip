@@ -323,7 +323,9 @@ def run():
     import config, gc, machine, network, wifi_login
     try:
         import watchlist
-        slides = [(draw_stock, t) for t, weight in watchlist.STOCKS] + [(draw_summary, watchlist)]
+        slides = []
+        for i in range(0, len(watchlist.STOCKS), 2):  # the index comes round after every two stocks
+            slides += [(draw_stock, t) for t, weight in watchlist.STOCKS[i:i + 2]] + [(draw_summary, watchlist)]
     except ImportError:
         slides = [(draw_stock, t) for t in config.TICKERS]
     if config.AI_STOCKS:

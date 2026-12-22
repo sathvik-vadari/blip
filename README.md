@@ -54,8 +54,8 @@ The board shows one slide per stock of interest, then the AI or chip stock that 
 most today. To change the lists or the timing, edit `esp32/config.py` and run
 `python setup_board.py`.
 
-For one more slide that follows your list as a single index, create `esp32/watchlist.py`.
-It replaces the tickers in `config.py`, and git ignores it:
+For a slide that follows your list as a single index, create `esp32/watchlist.py`. The slide
+comes after every two stocks. The file replaces the tickers in `config.py`, and git ignores it:
 
 ```python
 STOCKS = [("AAPL", 0.2), ("NVDA", 0.3)]  # ticker, weight
