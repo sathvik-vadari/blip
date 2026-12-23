@@ -1,38 +1,30 @@
 # What's next for Blip
 
-Works today: charts, the watchlist index, Spotify, going dark from 23:00 to 8:00 and waking when the
-display is switched off and on, and Blip's three animations (idle, night, morning).
+Blip is now part of every screen: he walks on the charts and reacts to them, acts out how the index is
+doing, jams next to the album cover, and plays six idle scenes in random order. All of that was tested on
+the board with a pretend display that accepts everything, but not yet on the real one.
 
-## Next: make Blip part of every screen
+## First: see it on the real display
 
-1. **Better stretching.** Arms rise slowly above his head, his body gets taller and trembles, he leans
-   left and right, then relaxes with a happy face.
-2. **Wake up first.** The animation stored in the display plays while the board is still connecting, so
-   it should begin with him asleep and waking, not with him running in. Then the board doesn't need to
-   play "morning" after a restart, only at 8:00.
-3. **Tiny Blip on the charts** (about 8x9 pixels). The chart draws itself and he walks along the line as
-   it grows. He ends at the right edge, where there is no text, and reacts: hops and cheers when the
-   stock is up, dances when it is up a lot, looks sad or falls off the line when it is down, sits and
-   swings his legs when it barely moved.
-4. **The index slide.** Before the numbers he plays a scene with today's percentage under him.
-   Up: a disco dance, or surfing a green arrow to the moon. Down: a red arrow drops on his head, a small
-   cloud rains on him and lightning hits his umbrella, or he faints and waves a white flag.
-5. **Music.** The cover moves to the left and he jams next to it with headphones on and notes floating
-   up. Sometimes he runs across in front of the cover.
-6. **More scenes, in random order,** so it isn't a loop: bonking the walls, banging on the glass, peeking in
-   from the edges, chasing a firefly, keeping a ball in the air, and a sneeze that shakes the screen.
-7. **Bedtime:** a nightcap.
+1. Switch the display on, then run `python setup_blip.py`. It replaces the old Blip stored in the display.
+   The new one starts by waking up.
+2. Watch one round. Is the walk on the charts smooth enough? Are the scenes too fast or too slow?
+   Most pictures take about 0.2 seconds, because sending one takes about 0.1.
+3. Play a song: the cover should be on the left, with Blip and his headphones on the right.
+4. Look at a real bedtime (23:00) and a real morning (8:00).
 
-## How
+## Ideas for later
 
-- Send every scene from the board as pictures, as the scrolling song names already do (about 6 a second),
-  instead of as GIFs. Switching the display to a GIF shows its stored animation for a moment first.
-- Keep scenes on the board's flash: 16 colors, 512 bytes a picture, plus how long it shows and how bright.
-- The board has little memory. Draw in the one picture buffer, and keep only the few pixels under tiny Blip.
+- A camera that recognizes people at the door, so that Blip can greet them with their pixel portrait. This
+  needs a second board, with an ESP32-S3.
+- Speck, a tiny pet or sidekick for Blip.
+- A yawn or two after 22:00.
 
 ## Known facts about the display
 
-- Its brightness button switches to its own screens and isn't reported over Bluetooth. The next slide
+- Its brightness button switches to its own screens and isn't reported over Bluetooth. The next picture
   takes over again.
 - After the screen-off command, its power button only lights the screen. So "off" is a black picture.
 - Sending the clock command once makes it show a clock at power-on, until something is stored again.
+- Switching it from drawing mode to a GIF shows its stored animation for a moment first. That's why the
+  board sends every scene as pictures.
