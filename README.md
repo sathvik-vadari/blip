@@ -1,110 +1,127 @@
-# Blip
+<h1 align="center">Blip</h1>
 
-Blip is a little robot who lives in a 32×32 iDotMatrix pixel display. He shares it with live stock
-charts and the song playing on Spotify.
+<p align="center"><b>A tiny robot who lives inside a pixel display and really wants to get out.</b></p>
 
-![Blip bonks into the walls, bangs on the glass until it cracks, wipes it clean and waves](docs/blip.gif)
+<p align="center"><img src="docs/blip.gif" alt="Blip wakes up and stretches, bonks into the walls, bangs on the glass until it cracks, then wipes it clean and waves"></p>
 
-![AAPL, NVDA and TSLA as shown on the display](docs/preview.png)
+Blip has one room, 32 by 32 pixels. He walks on your charts, dances to your music, falls asleep at
+bedtime and bangs on the glass when he's bored. He runs on a cheap little ESP32 board, with no computer
+and no phone app: plug it in and he wakes up.
 
-Each screen shows the ticker, the current price and today's chart. The line is green
-if the price is up on yesterday's close and red if it is down. The dotted line is
-yesterday's close.
+## What he gets up to
 
-The display only has Bluetooth, so something else has to fetch the prices and send it
-the picture. There are two ways to do that:
+**He walks the market.** Charts draw themselves under his feet. When a stock is up he hops and waves.
+When it drops, sometimes he does too.
 
-- **From a computer:** `stockmatrix.py`
-- **On its own, 24/7:** an ESP32 board running `esp32/ticker.py`
+<img src="docs/charts.gif" alt="Blip walks up a rising chart and cheers, and falls off a falling one">
 
-## From a computer
+**He takes the day personally.** A good day means disco, or a trip to the moon. A bad one means rain,
+lightning, a big red arrow on the head, or a white flag.
+
+<img src="docs/days.gif" alt="Blip flies to the moon at plus 3 percent, gets struck by lightning at minus 1.2, dances at plus 1.4 and faints at minus 4.2">
+
+**He hears your music.** Play something on Spotify, on any device, and he puts his headphones on next to
+the album cover. Now and then he runs laps across it.
+
+<img src="docs/music.gif" alt="Blip with headphones on, dancing beside an album cover">
+
+**He can't sit still.** Six scenes in random order: chasing a firefly, peeking in from the edges, keeping a
+ball in the air, sneezing hard enough to shake the screen, and testing every wall for a way out.
+
+<img src="docs/idle.gif" alt="Blip watches a firefly, peeks in from the sides, plays with a ball and sneezes">
+
+**He needs his sleep.** At 23:00 he puts on his nightcap and the display goes dark until 8:00. Switch it
+off and on to wake him for 10 minutes. He'll stretch first.
+
+## Move him in
+
+You need:
+
+- a **32×32 iDotMatrix** pixel display
+- an **ESP32** with Wi-Fi and Bluetooth LE. The original one (WROOM-32) works. The ESP32-S2 has no
+  Bluetooth and won't.
+- a USB cable for each, and a computer with Python for the setup
+
+**1. Put [MicroPython](https://micropython.org/download/ESP32_GENERIC/) on the board.** This erases it.
 
 ```bash
-pip install bleak pillow
-pip install --no-deps idotmatrix
-python stockmatrix.py
+pip install esptool mpremote mpy-cross pillow
+esptool erase-flash
+esptool --baud 460800 write-flash 0x1000 ESP32_GENERIC-*.bin
 ```
 
-Close the iDotMatrix phone app first, because the display accepts one connection at a
-time. `python stockmatrix.py --preview` writes PNG previews without using Bluetooth.
-Tickers and colours are set at the top of the file.
+**2. Copy the program over.** It asks for your Wi-Fi (2.4 GHz), checks that it works, and stores it only on
+the board.
 
-## From an ESP32
+```bash
+python setup_board.py --wifi
+```
 
-You need an original ESP32 (WROOM-32), or any ESP32 with both Wi-Fi and Bluetooth LE.
-The ESP32-S2 has no Bluetooth and won't work.
+**3. Move Blip in.** Close the display's phone app first, because it takes one connection at a time. This
+deletes all pictures stored in the display, so that Blip is its only screensaver.
 
-1. Download [MicroPython for the ESP32](https://micropython.org/download/ESP32_GENERIC/)
-   and install it. This erases the board.
+```bash
+python setup_blip.py
+```
 
-   ```bash
-   pip install esptool mpremote mpy-cross
-   esptool erase-flash
-   esptool --baud 460800 write-flash 0x1000 ESP32_GENERIC-*.bin
-   ```
+**4. Give him music (optional).** You need Spotify Premium. The script walks you through it, signs you in
+through your browser, and stores the login only on the board. It can see what's playing and nothing else.
+Spotify logins last 6 months, so run it again after that.
 
-2. Copy the program over. It asks for your Wi-Fi name and password, which are stored
-   only on the board, and checks that they work. Use a 2.4 GHz network.
+```bash
+python setup_spotify.py
+```
 
-   ```bash
-   python setup_board.py --wifi
-   ```
+Then plug the board into any USB charger near the display. If anything goes wrong, it restarts by itself.
 
-3. Move the board to any USB charger near the display. It starts by itself, and
-   restarts if something goes wrong.
+## Make him yours
 
-The board shows one slide per stock of interest, then the AI or chip stock that is up the
-most today. To change the lists or the timing, edit `esp32/config.py` and run
+Edit `esp32/config.py` for the tickers, the timing, bedtime and the time zone, then run
 `python setup_board.py`.
 
-For a slide that follows your list as a single index, create `esp32/watchlist.py`. The slide
-comes after every two stocks. The file replaces the tickers in `config.py`, and git ignores it:
+To follow a list as a single index, create `esp32/watchlist.py`. Git ignores it. Every two stocks, Blip acts
+out how the index is doing today.
 
 ```python
 STOCKS = [("AAPL", 0.2), ("NVDA", 0.3)]  # ticker, weight
 BASE = 100                               # the index value to measure from
 ```
 
-### Spotify
+To teach him new tricks, add a scene to `blip/animate.py`. A scene is a list of poses:
 
-With Spotify Premium, the board can also show the song you are playing on any of your
-devices: the album cover with the name under it. A name too long for the screen scrolls.
-When you pause, the charts come back.
-
-```bash
-python setup_spotify.py
+```python
+SCENES["idle_hello"] = [f(500), f(300, eyes="happy", arms=("down", "wave1")), f(900, look=1)]
 ```
 
-It explains how to create a free app on Spotify's developer site, signs you in through your
-browser, and stores the login only on the board. It can read what is playing and nothing
-else. Spotify logins last 6 months, so run it again after that.
+Anything that starts with `idle_`, `up_` or `down_` joins in by itself. Run `python blip/animate.py` for a
+preview, then `python setup_blip.py`.
 
-### Blip and the night
+## How he fits
+
+The whole show runs in about 50 KB of free memory, next to Wi-Fi, Bluetooth and encrypted connections.
+
+| File | What it does |
+| --- | --- |
+| `blip/draw.py` | draws Blip at any size, from far away to nose on the glass |
+| `blip/animate.py` | his scenes |
+| `esp32/tiny.py` | the 8×9 pixel Blip on the charts, and the one with headphones |
+| `esp32/ticker.py` | the main program: charts, scenes, the display's Bluetooth, bedtime |
+| `esp32/song.py` | the song screen |
+| `esp32/spotify.py`, `https.py`, `roots.py` | Spotify, over connections with checked certificates |
+| `esp32/jpeg.py` | a small JPEG decoder, because the board has none |
+| `stockmatrix.py` | the charts without Blip, straight from a computer |
+
+What's next is in [PLAN.md](PLAN.md). The tests run on a computer, without the board:
 
 ```bash
-python setup_blip.py
+pip install requests
+for test in test_*.py; do python $test; done
 ```
 
-This moves Blip in: he shows up twice in every round of charts, falls asleep at bedtime and wakes up in
-the morning. It deletes all pictures stored in the display, including ones from the phone app, so that
-he is its only screensaver.
-
-From 23:00 to 8:00 the display is dark. Switch it off and on to wake it for 10 minutes. The hours and
-the time zone are in `esp32/config.py`. What comes next is in [PLAN.md](PLAN.md).
-
-## Tests
-
-- `python test_esp32.py`: the board draws exactly the same pixels as the computer version
-- `python test_blip.py`: Blip's animations are what the display needs
-- `python test_jpeg.py`: album covers come out like Pillow's
-- `python test_song.py`: the song screen's layout and scrolling
-- `python test_spotify.py`: Spotify's replies, logins and certificate checks
-- `python test_setup_spotify.py`: the sign-in, without contacting Spotify
-
-They need `pip install requests pillow` and an internet connection.
-
-## Credits
+## Thanks
 
 The display's Bluetooth commands come from
-[python3-idotmatrix-library](https://github.com/derkalle4/python3-idotmatrix-library).
-Prices come from Yahoo Finance's public chart endpoint, which is unofficial and may change.
+[python3-idotmatrix-library](https://github.com/derkalle4/python3-idotmatrix-library) and
+[idotmatrix-api-client](https://github.com/markusressel/idotmatrix-api-client). Prices come from Yahoo
+Finance's public chart endpoint, which is unofficial and may change. None of this is financial advice:
+Blip is a robot who walks into walls.
