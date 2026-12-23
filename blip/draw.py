@@ -16,9 +16,13 @@ class Pic:
                 far = (x >= c + half - inset - thick) if side > 0 else (x < c - half + inset + thick)
                 self.dot(x, y + j, shade if shade and far else color)
 def n(v): return int(v + 0.5) if v >= 0 else -int(-v + 0.5)
-def blip(s=1.0, c=16, floor=31, head=None, look=0, nod=0, eyes="open", mouth="smile", arms=("down", "down"), step=0, awake=True, tilt=0, body=True):
-    """s: size (1 = standing, 2.4 = nose on the glass), c: centre line, look: -1 to 1, tilt: head sideways in pixels."""
-    p = Pic(); W, H = 2 * n(10 * s), n(13 * s); bw, bh = 2 * n(6 * s), n(8 * s); leg = max(1, n(2 * s))
+SOOT, CAP, POM, PHONES = (62, 62, 74), (70, 90, 220), (240, 240, 250), (255, 80, 60)
+def blip(s=1.0, c=16, floor=31, head=None, look=0, nod=0, eyes="open", mouth="smile", arms=("down", "down"), step=0, awake=True, tilt=0, body=True,
+         tall=0, soot=False, cap=False, back=False, on=None):
+    """s: size (1 = standing, 2.4 = nose on the glass), c: centre line, look: -1 to 1, tilt: head sideways in pixels,
+    tall: pixels of stretch, arms: a name, or where the hand is from the shoulder. on: a picture to draw him into."""
+    p = on or Pic(); WHITE, SHADE = (SOOT, DARK) if soot else (globals()["WHITE"], globals()["SHADE"])
+    W, H = 2 * n(10 * s), n(13 * s); bw, bh = 2 * n(6 * s), n(8 * s) + tall; leg = max(1, n(2 * s))
     top = floor - leg - bh - n(s) - H + 1 if head is None else head
     under = top + H
     if body:
@@ -29,12 +33,15 @@ def blip(s=1.0, c=16, floor=31, head=None, look=0, nod=0, eyes="open", mouth="sm
         hw = max(1, n(s)); hy = under + n(s) + n(2 * s); red = HEART if awake else DIM
         for j, row in enumerate(((1, 1, 0, 0, 1, 1), (1, 1, 1, 1, 1, 1), (0, 1, 1, 1, 1, 0), (0, 0, 1, 1, 0, 0))):
             for i, v in enumerate(row):
-                if v:
+                if v and not back:
                     for a in range(hw):
                         for b in range(hw): p.dot(c - 3 * hw + i * hw + a, hy + j * hw + b, red)
         for k, arm in zip((-1, 1), arms):
             aw, x, y = 2 * n(1.3 * s), c + k * n(8.3 * s), under + n(s) + n(s)
-            if arm == "down": p.block(x, y, aw, n(6 * s), 1, STEEL)
+            if not isinstance(arm, str):
+                x0, dx, dy = c + k * n(5.5 * s), k * n(arm[0] * s), n(arm[1] * s); m = max(abs(dx), abs(dy), 1)
+                for i in range(m + 1): p.block(x0 + n(dx * i / m), y + n(dy * i / m), aw, max(2, n(1.8 * s)), 0, STEEL)
+            elif arm == "down": p.block(x, y, aw, n(6 * s), 1, STEEL)
             elif arm in ("wave1", "wave2"):
                 x = c + k * n((11 if arm == "wave1" else 13) * s)
                 for i in range(min(c + k * n(5 * s), x), max(c + k * n(5 * s), x)): p.block(i, y, 2, n(2 * s), 0, STEEL)
@@ -45,9 +52,14 @@ def blip(s=1.0, c=16, floor=31, head=None, look=0, nod=0, eyes="open", mouth="sm
                 p.block(x, top + n(2 * s), aw, y + n(2 * s) - top - n(2 * s), 1, STEEL)
             elif arm == "out": p.block(c + k * n(9 * s), y, 2 * n(3 * s), n(2.4 * s), 1, STEEL)
     hc = c + tilt; side = -1 if look > 0 else 1; thick = n(1.7 * s) + n(abs(look) * 3 * s)
-    p.block(hc, top - max(1, n(1.4 * s)), 2 * n(s), max(1, n(1.4 * s)), 0, DARK)
-    p.block(hc, top - max(1, n(1.4 * s)) - n(1.5 * s), 2 * n(s), max(1, n(1.5 * s)), 0, LIGHT if awake else DIM)
+    if not cap:
+        p.block(hc, top - max(1, n(1.4 * s)), 2 * n(s), max(1, n(1.4 * s)), 0, DARK)
+        p.block(hc, top - max(1, n(1.4 * s)) - n(1.5 * s), 2 * n(s), max(1, n(1.5 * s)), 0, LIGHT if awake else DIM)
     p.block(hc, top, W, H, n(3.4 * s), WHITE, SHADE, side, thick)
+    if cap:  # a nightcap that hangs to the right
+        for j in range(4): p.block(hc + 2 * j - (j > 2), top - j, 2 * n((7.5 - 2 * j) * s), 1, 0, CAP)
+        p.block(hc, top + 1, 2 * n(8.5 * s), 2, 0, POM); p.block(hc + n(9.5 * s), top - 2, 2, 5, 0, CAP); p.block(hc + n(9.5 * s), top + 3, 4, 3, 1, POM)
+    if back: return p
     f = hc + n(look * 1.7 * s); vy = top + n(2.2 * s) + n(nod * s); vh = H - n(4.4 * s)
     p.block(f, vy, W - 2 * n(2.4 * s), vh, n(2 * s), VISOR)
     f += n(look * 0.9 * s); ew, gap = max(2, n(2 * s)), n(3.6 * s); ey = vy + n(1.4 * s); eh = n(3.6 * s)
@@ -58,10 +70,12 @@ def blip(s=1.0, c=16, floor=31, head=None, look=0, nod=0, eyes="open", mouth="sm
             for i in range(w):
                 for j in range(h): p.dot(x + i, y + j, EYE)
         if eyes == "open": bar(x0, ey, ew, eh)
-        elif eyes == "wide": bar(x0 - 1, ey - 1, ew + 2, eh + 2)
+        elif eyes == "wide": g = 1 if s >= 1 else 0; bar(x0 - g, ey - 1, ew + 2 * g, eh + 2)
         elif eyes == "half": bar(x0, ey + eh - eh // 2, ew, eh // 2)
         elif eyes == "shut": bar(x0 - 1, ey + eh - t, ew + 2, t)
         elif eyes == "happy": bar(x0, ey + eh - 2 * t - t, ew, t); bar(x0 - t, ey + eh - 2 * t, t, t); bar(x0 + ew, ey + eh - 2 * t, t, t)
+        elif eyes == "dizzy":
+            for i in range(3): bar(x0 - t + i * t, ey + i * t, t, t); bar(x0 + t - i * t, ey + i * t, t, t)
         elif eyes == "sleep": bar(x0, ey + eh - t, ew, t); bar(x0 - t, ey + eh - 2 * t, t, t); bar(x0 + ew, ey + eh - 2 * t, t, t)
     my = vy + vh - n(2.2 * s); mw = n(1.2 * s)
     def line(x, y, w, h):
