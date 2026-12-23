@@ -28,7 +28,7 @@ for title in ("Halo", "Blinding Lights", "Never Gonna Give You Up", ""):
     song.draw(cover, both)
     start = rows(song.PICTURE)
     assert not any(song.PICTURE[::ROW])  # the PNG filter bytes stay 0
-    assert all(r == bytes(21) + bytes((200, 40, 90)) * song.COVER + bytes(21) for r in start[:song.COVER])
+    assert all(r == bytes((200, 40, 90)) * song.COVER + bytes(42) for r in start[:song.COVER])
     steps = song.steps(both)
     assert bool(steps) == any(song.width(s) > SIZE for s, color in both), title
     seen = set()

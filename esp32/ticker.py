@@ -4,22 +4,18 @@ Starts by itself whenever the board has power. Settings are in config.py; the Wi
 wifi_login.py, which setup_board.py writes to the board only.
 Any failure it can't handle restarts the board, so it recovers without help.
 """
-import binascii, os, struct, sys, time
+import binascii, os, random, struct, sys, time
 
 SIZE = 32
 ROW = 1 + SIZE * 3  # one PNG scanline: filter byte, then RGB
 # tune to taste: LEDs look brighter than screens
 GREEN, RED, AMBER = (0, 190, 90), (230, 50, 50), (230, 150, 0)
-OWN_SCREENS = b"\x05\x00\x04\x01\x00"  # leaves drawing mode: the display plays what is stored in it
-IDLE_SECONDS, NIGHT_SECONDS, MORNING_SECONDS = 33.5, 13.5, 10.5  # how long the GIFs in blip/ play
 DIM, MID, WHITE = (28, 28, 28), (110, 110, 110), (230, 230, 230)
 
 # 3x5 pixel font: one octal digit per row, 4 = left pixel, 2 = middle, 1 = right
-FONT = dict(zip("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.-%^+", """
-    75557 26227 71747 71317 55711 74717 74757 71111 75757 75717
-    25755 65656 34443 65556 74647 74644 34553 55755 72227 11152 55655 44447 57755
-    65555 25552 65644 25563 65655 34216 72222 55557 55552 55775 55255 55222 71247
-    00004 00700 51245 25000 02720""".split()))
+LETTERS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.-%^+"
+FONT = ("7555726227717477131755711747177475771111757577571725755656563444365556746477464434553557557222711152"
+        "556554444757755655552555265644255636565534216722225555755552557755525555222712470000400700512452500002720")
 
 
 # The packet for the display: a short header, then a PNG with its pixels stored uncompressed.
@@ -62,7 +58,8 @@ def pixel(buf, x, y, color):
 
 def text(buf, x, y, s, color):
     for ch in s.upper():
-        for r, bits in enumerate(FONT.get(ch, "00000")):
+        at = LETTERS.find(ch) * 5
+        for r, bits in enumerate(FONT[at:at + 5] if at >= 0 else ""):
             for c in range(3):
                 if int(bits) >> (2 - c) & 1:
                     pixel(buf, x + c, y + r, color)
@@ -79,7 +76,8 @@ def percent(new, old):
     return "%+.2f%%" % ((new / old - 1) * 100)
 
 
-def render(ticker, closes, prev_close, top_mover=False):
+def chart(ticker, closes, prev_close, top_mover=False):
+    """Draws the slide. The line comes one column at a time: each yield is the height it is at."""
     buf = blank()
     price, top = closes[-1], 15
     color = GREEN if price >= prev_close else RED
@@ -105,7 +103,13 @@ def render(ticker, closes, prev_close, top_mover=False):
         for i in range(n + 1):  # join to the previous column, half of the climb in each
             pixel(buf, x if 2 * i >= n else x - 1, last + i * step, color)
         last = now
-    return buf
+        yield now
+
+
+def render(*args):
+    for _ in chart(*args):
+        pass
+    return PICTURE
 
 
 def changes(stocks, base, prices):
@@ -154,18 +158,35 @@ def fetch_prices(tickers):
     return prices
 
 
-def draw_stock(ticker):
-    return render(ticker, *fetch(ticker))
+# Every slide has a part that goes online, and one that shows what it got.
+def show_stock(display, ticker, got, top_mover=False):
+    import tiny
+    closes, before = got
+    display.perform(tiny.on_chart(chart(ticker, closes, before, top_mover), (closes[-1] / before - 1) * 100))
 
 
-def draw_summary(watchlist):
-    return summary(watchlist.STOCKS, watchlist.BASE, fetch_prices([t for t, weight in watchlist.STOCKS]))
+def fetch_index(watchlist):
+    return fetch_prices([t for t, weight in watchlist.STOCKS])
 
 
-def draw_top_mover(tickers):
+def show_index(display, watchlist, prices):
+    """First Blip dances or has a mishap, with today's percentage under him, then the numbers."""
+    label, new, old = changes(watchlist.STOCKS, watchlist.BASE, prices)[0]
+    play(display, pick("up_" if new >= old else "down_"), percent(new, old), GREEN if new >= old else RED)
+    summary(watchlist.STOCKS, watchlist.BASE, prices)
+    display.show()
+    time.sleep(3)
+
+
+def fetch_top_mover(tickers):
     prices = fetch_prices(tickers)
     best = max(prices, key=lambda t: prices[t][0] / prices[t][1])
-    return render(best, *fetch(best), top_mover=True)
+    prices = None
+    return best, fetch(best)
+
+
+def show_top_mover(display, tickers, got):
+    show_stock(display, *got, top_mover=True)
 
 
 class Display:
@@ -244,6 +265,25 @@ class Display:
             if wait:
                 self._wait(lambda: self.acked, 5, "reply")
 
+    def frame(self, ms):
+        """Sends PICTURE as the next one of a moving picture, and waits until it has shown for ms."""
+        self.write(packet(), fast=True)
+        time.sleep_ms(max(0, ms - time.ticks_diff(time.ticks_ms(), self.last)))
+        self.last = time.ticks_ms()
+        self.watchdog.feed()
+
+    def perform(self, moves, seconds=None):
+        """Shows what a generator draws: it yields once for each picture, with its milliseconds.
+        After the given seconds it stops, and the generator can go on another time."""
+        start = self.last = None
+        for ms in moves:
+            if start is None:
+                self.show()
+                start = self.last = time.ticks_ms()
+            self.frame(ms)
+            if seconds and time.ticks_diff(time.ticks_ms(), start) > seconds * 1000:
+                break
+
     def show(self):
         """Sends PICTURE."""
         if self.conn is None:
@@ -286,27 +326,47 @@ def now_playing(player):
     return player.now_playing()
 
 
-def play(display, name, seconds):
-    """Sends one of Blip's animations, which the display then plays by itself. Does nothing
-    without setup_blip.py."""
+bags = {}
+
+
+def pick(prefix):
+    """The file of a random scene. None comes again before all the others had their turn."""
+    if not bags.get(prefix):
+        bags[prefix] = [name for name in os.listdir() if name.startswith(prefix)]
+    bag = bags[prefix]
+    return bag.pop(random.randrange(len(bag))) if bag else None
+
+
+def scene(f, caption, color):
+    colors = f.read(48)
+    data = bytearray(512)  # two pixels in each byte
+    while True:
+        head = f.read(3)
+        if not head:
+            return
+        f.readinto(data)
+        bright = head[2] + 1
+        table = [bytes(v * bright >> 8 for v in colors[i:i + 3]) for i in range(0, 48, 3)]
+        i = 1
+        for n, two in enumerate(data):
+            PICTURE[i:i + 3] = table[two >> 4]
+            PICTURE[i + 3:i + 6] = table[two & 15]
+            i += 6 if n % 16 != 15 else 7  # skips the filter byte before the next row
+        if caption:
+            for i in range(25 * ROW, SIZE * ROW):
+                PICTURE[i] = 0
+            text(PICTURE, (SIZE + 1 - 4 * len(caption) + 2) // 2, 26, caption, color)
+        yield head[0] | head[1] << 8
+
+
+def play(display, name, caption=None, color=None):
+    """One of Blip's scenes, from blip/animate.py. Does nothing without setup_blip.py."""
     try:
-        f = open(name + ".bin", "rb")
+        f = open(name or "", "rb")
     except OSError:
         return
     with f:
-        display.write(OWN_SCREENS)
-        while True:
-            head = f.read(2)
-            if not head:
-                break
-            display.write(head)
-            left = (head[0] | head[1] << 8) - 2
-            while left:
-                piece = f.read(min(left, 509))
-                display.write(piece)
-                left -= len(piece)
-            time.sleep_ms(100)  # it needs up to 20 ms before the next part
-    time.sleep(seconds)
+        display.perform(scene(f, caption, color))
 
 
 def is_night(hour, night):
@@ -322,15 +382,16 @@ def sleep_at_night(display, watchdog):
     light the screen: it wouldn't restart, and that is the only sign of a button the board gets."""
     import config, machine
     boot = machine.Pin(0, machine.Pin.IN, machine.Pin.PULL_UP)
-    rounds = 0
+    rounds, restarted = 0, False
     while config.NIGHT and time.gmtime()[0] >= 2026 and time.time() > display.awake_until \
             and is_night(time.gmtime(time.time() + int(config.UTC_OFFSET * 3600))[3], config.NIGHT):
         if rounds == 0:
             print("good night")
-            play(display, "night", NIGHT_SECONDS)
+            play(display, "night.blip")
         if display.conn is None:  # it was switched off, and this waits until it is on again
             display.connect()
             display.wake()
+            restarted = True
         elif not boot.value():
             display.wake()
         elif rounds % 60 == 0:  # every 30 seconds, in case its other button lit up its own screens
@@ -341,7 +402,8 @@ def sleep_at_night(display, watchdog):
         time.sleep_ms(500)
     if rounds:
         print("good morning")
-        play(display, "morning", MORNING_SECONDS)
+        if not restarted:  # when the display starts, it shows Blip waking up by itself
+            play(display, "wake.blip")
     return rounds > 0
 
 
@@ -354,8 +416,21 @@ def decode(cover):
         del sys.modules["jpeg"]
 
 
+def jamming(both):
+    """Endless: Blip moves to the music, and a name too wide for the screen scrolls."""
+    import song, tiny
+    steps, at = song.steps(both), -12  # it stands still for the first 12 pictures
+    while True:
+        for ms in tiny.jam():
+            if steps:
+                if at >= 0:
+                    song.scroll(both, steps[at])
+                at = at + 1 if at + 1 < len(steps) else -12
+            yield ms
+
+
 def show_music(player, display, watchdog):
-    """While something is playing, shows its cover and name. A name too wide for the screen scrolls."""
+    """While something is playing, shows its cover and name, with Blip beside it."""
     import gc, song
     current = None
     while True:
@@ -379,27 +454,23 @@ def show_music(player, display, watchdog):
                 rgb = None
             song.draw(rgb, both)
             print("new song")
+            dance = jamming(both)
         playing = rgb = None
-        display.show()  # every time, because the display's button switches to its own screens
-        time.sleep(5)
-        for step in song.steps(both):
-            song.scroll(both, step)
-            display.write(packet(), fast=True)
-            watchdog.feed()
-        watchdog.feed()
+        display.perform(dance, 9)
 
 
 def run():
-    import config, gc, machine, network, wifi_login
+    import config, gc, machine, network, tiny, wifi_login
+    machine.freq(240000000)  # full speed, for the moving pictures
     try:
         import watchlist
         slides = []
         for i in range(0, len(watchlist.STOCKS), 2):  # the index comes round after every two stocks
-            slides += [(draw_stock, t) for t, weight in watchlist.STOCKS[i:i + 2]] + [(draw_summary, watchlist)]
+            slides += [(fetch, show_stock, t) for t, weight in watchlist.STOCKS[i:i + 2]] + [(fetch_index, show_index, watchlist)]
     except ImportError:
-        slides = [(draw_stock, t) for t in config.TICKERS]
+        slides = [(fetch, show_stock, t) for t in config.TICKERS]
     if config.AI_STOCKS:
-        slides.append((draw_top_mover, config.AI_STOCKS))
+        slides.append((fetch_top_mover, show_top_mover, config.AI_STOCKS))
     try:
         import song, spotify
         player = spotify.Spotify()
@@ -407,6 +478,7 @@ def run():
         player = None  # not set up: stocks only
     watchdog = machine.WDT(timeout=(config.SECONDS_PER_SLIDE + 150) * 1000)  # restarts the board if anything hangs
     display = Display()
+    display.watchdog = watchdog
     wifi = network.WLAN(network.STA_IF)
     wifi.active(True)
     wifi.connect(wifi_login.NAME, wifi_login.PASSWORD)
@@ -427,16 +499,14 @@ def run():
     display.connect()
     display.wake()  # the display or the board was just switched on, so show something
     display.write(b"\x05\x00\x07\x01\x01")  # it may still be asleep from before a restart
-    blip = "night.bin" in os.listdir()
-    play(display, "morning", MORNING_SECONDS)
     failures = 0
     while failures < 10:
-        for number, (draw, what) in enumerate(slides, 1):
+        for number, (get, show, what) in enumerate(slides, 1):
             sleep_at_night(display, watchdog)
             if player:
                 show_music(player, display, watchdog)
             try:
-                online(display, draw, what)
+                got = online(display, get, what)
                 failures = 0
             except Exception as e:
                 failures += 1
@@ -444,14 +514,13 @@ def run():
                 time.sleep(2)
             watchdog.feed()
             if not failures:
-                display.show()
+                start = time.ticks_ms()
+                show(display, what, got)
+                got = None  # see online()
                 print("slide", number, "of", len(slides), "free memory", gc.mem_free())
-                watchdog.feed()
-                time.sleep(config.SECONDS_PER_SLIDE)
-            if blip and number in (len(slides) // 2, len(slides)):
-                display.write(OWN_SCREENS)  # where setup_blip.py put Blip
-                time.sleep(IDLE_SECONDS)
-                watchdog.feed()
+                time.sleep_ms(max(3000, config.SECONDS_PER_SLIDE * 1000 - time.ticks_diff(time.ticks_ms(), start)))
+            if number in (len(slides) // 2, len(slides)):
+                play(display, pick("idle_"))
     raise OSError("10 slides failed in a row")
 
 

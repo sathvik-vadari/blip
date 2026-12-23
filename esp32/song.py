@@ -5,11 +5,9 @@ COVER = 18  # leaves room for two lines of text
 GAP = 12  # pixels between the end of a scrolling name and its next start
 
 # 4-pixel-high letters, smaller than the charts' font: one octal digit per row, 4 = left pixel
-FONT = dict(zip("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.-+&',!?():/", """
-    7557 6222 6127 7317 5571 7616 4757 7122 7757 7571
-    2575 6656 7447 6556 7647 7644 7457 5755 4444 1157 5655 4447 7755 6555
-    7557 7574 7571 7565 3616 7222 5557 5552 5577 5225 5522 7247
-    0004 0600 2720 2720 4400 0044 4404 7302 2442 4224 0404 1224""".split()))
+LETTERS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.-+&',!?():/"
+FONT = ("75576222612773175571761647577122775775712575665674476556764776447457575544441157565544477755655575577574"
+        "7571756536167222555755525577522555227247000406002720272044000044440473022442422404041224")
 NARROW = {"I": 1, ".": 1, "'": 1, ",": 1, "!": 1, ":": 1, "1": 2, "-": 2, "(": 2, ")": 2, " ": 2}  # the rest are 3 wide
 
 # Accented letters become plain ones, curly quotes and dashes straight ones.
@@ -38,7 +36,8 @@ def width(s):
 def text(buf, x, y, s, color):
     for ch in s.upper():
         if -3 < x < SIZE:  # skip what is off the screen
-            for r, bits in enumerate(FONT.get(ch, "")):
+            at = LETTERS.find(ch) * 4
+            for r, bits in enumerate(FONT[at:at + 4] if at >= 0 else ""):
                 for c in range(3):
                     if int(bits) >> (2 - c) & 1:
                         pixel(buf, x + c, y + r, color)
@@ -61,14 +60,13 @@ def lines(title, artist):
 
 
 def draw(rgb, both):
-    """Fills PICTURE with the cover and the start of the text. rgb is the 32x32 cover, or None."""
+    """Fills PICTURE with the cover, on the left to leave room for Blip, and the start of the text. rgb is the 32x32 cover, or None."""
     blank()
-    left = (SIZE - COVER) // 2
     for y in range(COVER if rgb else 0):
         for x in range(COVER):
             # each pixel is the average of the 2x2 cover pixels it lands on
             i = (y * SIZE // COVER * SIZE + x * SIZE // COVER) * 3
-            pixel(PICTURE, left + x, y, [(rgb[i + c] + rgb[i + c + 3] + rgb[i + c + 96] + rgb[i + c + 99]) // 4 for c in range(3)])
+            pixel(PICTURE, x, y, [(rgb[i + c] + rgb[i + c + 3] + rgb[i + c + 96] + rgb[i + c + 99]) // 4 for c in range(3)])
     for n, (s, color) in enumerate(both):
         if width(s) <= SIZE:
             text(PICTURE, (SIZE - width(s)) // 2, 20 + 6 * n, s, color)
