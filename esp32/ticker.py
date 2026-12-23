@@ -447,6 +447,7 @@ def show_music(player, display, watchdog):
         if new:
             gc.collect()
             current, both = playing[0].encode(), song.lines(playing[1], playing[2])  # copies, see online()
+            dance = jamming(both)
             try:
                 rgb = decode(online(display, player.cover, playing[3]))
             except Exception as e:
@@ -454,14 +455,15 @@ def show_music(player, display, watchdog):
                 rgb = None
             song.draw(rgb, both)
             print("new song")
-            dance = jamming(both)
         playing = rgb = None
+        gc.collect()  # the dance keeps some memory too, see online()
         display.perform(dance, 9)
 
 
 def run():
     import config, gc, machine, network, tiny, wifi_login
     machine.freq(240000000)  # full speed, for the moving pictures
+    gc.threshold(6000)  # tidy up often: when memory looks full, MicroPython borrows more before it tidies up, see online()
     try:
         import watchlist
         slides = []
