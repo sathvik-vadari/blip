@@ -87,7 +87,13 @@ def chart(ticker, closes, prev_close, top_mover=False):
         text(buf, 1, 8, percent(price, prev_close), color)
     else:
         text(buf, 1, 1, ticker, MID)
-        text(buf, 1, 8, "%.2f" % price if price < 1000 else "%.0f" % price, WHITE)
+        x = 1
+        if "^" not in ticker and "." not in ticker:  # not for an index or another country's stock, such as TCS.NS
+            text(buf, 0, 8, "S", MID)  # with a stroke above and below, a dollar sign
+            pixel(buf, 1, 7, MID)
+            pixel(buf, 1, 13, MID)
+            x = 4 - (100 <= price < 1000)  # a little closer, so that Blip has room at the end of the line
+        text(buf, x, 8, "%.2f" % price if price < 1000 else "%.0f" % price, WHITE)
     lo, hi = min(min(closes), prev_close), max(max(closes), prev_close)
     scale = (SIZE - 2 - top) / ((hi - lo) or 1)
     y = lambda v: top + round((hi - v) * scale)
@@ -225,7 +231,7 @@ class Display:
     # He is asleep from NIGHT's start to its end, and whenever he is sent to sleep from the phone.
     awake_until = asleep_until = 0
     stop = False  # what is playing should end, because he was sent to sleep
-    remote = None
+    remote = website = None
 
     def wake(self):
         import config
@@ -437,6 +443,16 @@ def is_night(hour, night):
     return start <= hour < end if start < end else hour >= start or hour < end
 
 
+def check_in(display):
+    """Asks the website now and then if the phone wants something, see remote.py."""
+    if display.website and display.website.due():
+        try:
+            set_clock()
+            online(display, display.website.check_in, display)
+        except Exception as e:  # the show goes on without it
+            print("website failed:", repr(e))
+
+
 def rest(display, player, watchdog):
     """Keeps the display black while Blip is asleep. What wakes him: the phone page, music (unless he was
     sent to sleep), the board's BOOT button, and switching the display off and on. Returns whether he slept.
@@ -464,12 +480,15 @@ def rest(display, player, watchdog):
                     stretch = False
             except Exception as e:
                 print("spotify failed:", repr(e))
-            if stretch and display.conn is None:  # that was online(), not the power button
-                blank()
+            if display.conn is None:  # that was online(), not the power button
                 display.show()
         elif rounds % 60 == 0:  # every 30 seconds, in case its other button lit up its own screens
             blank()
             display.show()
+        elif display.website and display.website.due():
+            check_in(display)
+            if display.conn is None:
+                display.show()
         rounds += 1
         display.stop = False
         display.pause(500)
@@ -512,6 +531,7 @@ def show_music(player, display, watchdog):
         if not playing:
             return
         display.awake_until = max(display.awake_until, time.time() + 60)  # he stays up for the music
+        check_in(display)
         new = playing[0].encode() != current
         if new:
             gc.collect()
@@ -566,6 +586,10 @@ def run():
     print("wifi connected, phone page at http://blip.local or http://" + wifi.ifconfig()[0])
     display.remote = remote.Remote()
     try:
+        display.website = remote.Website()
+    except OSError:
+        pass  # setup_remote.py wasn't run
+    try:
         set_clock()
     except OSError as e:
         print("clock:", repr(e))  # now_playing() tries again
@@ -575,6 +599,7 @@ def run():
     failures = 0
     while failures < 10:
         for number, (get, show, what) in enumerate(slides, 1):
+            check_in(display)
             rest(display, player, watchdog)
             if player:
                 show_music(player, display, watchdog)

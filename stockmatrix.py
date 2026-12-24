@@ -44,7 +44,12 @@ def render(ticker, closes, prev_close):
     price, top = closes[-1], 1
     if SIZE >= 32:  # 16px is too small for text
         text(d, 1, 1, ticker, MID)
-        text(d, 1, 8, f"{price:.2f}" if price < 1000 else f"{price:.0f}", WHITE)
+        x = 1
+        if "^" not in ticker and "." not in ticker:  # not for an index or another country's stock, such as TCS.NS
+            text(d, 0, 8, "S", MID)  # with a stroke above and below, a dollar sign
+            d.point([(1, 7), (1, 13)], fill=MID)
+            x = 4 - (100 <= price < 1000)
+        text(d, x, 8, f"{price:.2f}" if price < 1000 else f"{price:.0f}", WHITE)
         top = 15
     lo, hi = min(closes + [prev_close]), max(closes + [prev_close])
     scale = (SIZE - 2 - top) / ((hi - lo) or 1)
