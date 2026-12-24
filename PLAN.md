@@ -6,7 +6,7 @@ display.
 
 ## Still to see
 
-- A real bedtime (23:00) and a real morning (8:00). Only sped-up ones have been tried.
+- A real morning (8:00). His first real bedtime went well.
 - A whole night and day on a wall charger.
 
 ## Ideas for later

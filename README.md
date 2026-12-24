@@ -6,7 +6,7 @@
 
 Blip has one room, 32 by 32 pixels. He walks on your charts, dances to your music, falls asleep at
 bedtime and bangs on the glass when he's bored. He runs on a cheap little ESP32 board, with no computer
-and no phone app: plug it in and he wakes up.
+and no phone app: plug it in and he wakes up. Say hello at [hello-blip.vercel.app](https://hello-blip.vercel.app).
 
 ## What he gets up to
 
