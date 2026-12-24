@@ -3,13 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Blip, the robot who lives in a pixel display</title>
-<meta name="description" content="Blip is a tiny robot in a 32 by 32 pixel display. He walks on stock charts, dances to Spotify and really wants to get out.">
+<title>Blip</title>
+<meta name="description" content="Blip is a tiny robot who lives in a pixel display.">
 <meta name="color-scheme" content="light dark">
-<meta property="og:title" content="This is Blip. He wants out.">
-<meta property="og:description" content="A tiny robot who lives in a 32 by 32 pixel display. Knock on his glass.">
+<meta property="og:title" content="This is Blip">
+<meta property="og:description" content="A tiny robot who lives in a pixel display.">
 <meta property="og:image" content="/card.png">
-<meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/icon.png">
 <link rel="apple-touch-icon" href="/icon.png">
@@ -18,101 +17,13 @@
 <script type="module" src="/main.js"></script>
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
-
-<header class="bar">
-  <a class="name" href="/">Blip</a>
-  <nav aria-label="Main">
-    <button class="quiet" id="lights" type="button">Lights off</button>
-    <a class="quiet" href="https://github.com/sathvik-vadari/blip">GitHub</a>
-  </nav>
-</header>
-
-<main id="main">
-  <section class="hero">
-    <div class="intro">
-      <h1>This is Blip. He wants out.</h1>
-      <p>He's a tiny robot in a pixel display. He walks on stock charts, dances to Spotify and bangs on the glass.</p>
-      <div class="actions">
-        <a class="button" href="#build">Build your own</a>
-        <button class="button plain" id="knock" type="button">Knock on the glass</button>
-      </div>
-    </div>
-    <div class="stand">
-      <div class="display" id="home"><div class="screen"><canvas width="32" height="32" role="img" aria-label="Blip in his display. He looks at you and gets up to things."></canvas></div></div>
-      <div class="shelf"></div>
-    </div>
-  </section>
-
-  <section class="market" aria-labelledby="market-title">
-    <div class="text">
-      <h2 id="market-title">Draw him a chart</h2>
-      <p>Drag across the pixels. He'll walk whatever you draw, and he has feelings about how it ends.</p>
-    </div>
-    <div class="strip"><canvas id="chart" role="img" aria-label="A chart that Blip walks along"></canvas></div>
-    <div class="choices" role="group" aria-label="Ready-made charts">
-      <button class="button plain" type="button" data-chart="up">To the moon</button>
-      <button class="button plain" type="button" data-chart="down">Total crash</button>
-      <button class="button plain" type="button" data-chart="wild">All over the place</button>
-    </div>
-  </section>
-
-  <section class="day" aria-labelledby="day-title">
-    <div class="display"><div class="screen"><canvas id="mood" width="32" height="32" role="img" aria-label="Blip acts out the day"></canvas></div></div>
-    <div class="text">
-      <h2 id="day-title">He takes it personally</h2>
-      <p>On a good day there's disco, or a rocket. On a bad day, bring an umbrella.</p>
-      <label for="today">How is the market today? <output id="percent" for="today">+1.4%</output></label>
-      <input id="today" type="range" min="-6" max="6" step="0.1" value="1.4">
-    </div>
-  </section>
-
-  <section class="music" aria-labelledby="music-title">
-    <h2 id="music-title">Play him something</h2>
-    <p>Start a song on Spotify and he puts his headphones on. On this page he gets by with a homemade tune.</p>
-    <div class="display"><div class="screen"><canvas id="jam" width="32" height="32" role="img" aria-label="An album cover, and Blip dancing with headphones on while music plays"></canvas></div></div>
-    <button class="button" id="play" type="button" aria-pressed="false">Play the tune</button>
-  </section>
-
-  <section class="night" aria-labelledby="night-title">
-    <div class="text">
-      <h2 id="night-title">Bedtime is at eleven</h2>
-      <p>He stretches, puts on his nightcap, and the display goes dark until morning. Your phone is the remote, and it works on this page too.</p>
-    </div>
-    <div class="phone">
-      <div class="screen"><canvas id="remote" width="32" height="32" role="img" aria-label="Blip on the phone page"></canvas></div>
-      <p class="state" id="state" aria-live="polite">Blip is awake</p>
-      <div class="actions">
-        <button class="button" id="wake" type="button">Wake up</button>
-        <button class="button plain" id="sleep" type="button">Sleep</button>
-      </div>
-    </div>
-  </section>
-
-  <section class="build" id="build" aria-labelledby="build-title">
-    <div class="text">
-      <h2 id="build-title">Move him into your room</h2>
-      <p>You need a 32 by 32 iDotMatrix display, a small ESP32 board and about an evening. Once he's in, he runs without a computer.</p>
-      <a class="button" href="https://github.com/sathvik-vadari/blip">Get the code</a>
-    </div>
-    <dl>
-      <div><dt>Put him on your Wi-Fi</dt><dd><code>python setup_board.py --wifi</code></dd></div>
-      <div><dt>Move him in</dt><dd><code>python setup_blip.py</code></dd></div>
-      <div><dt>Give him music</dt><dd><code>python setup_spotify.py</code></dd></div>
-    </dl>
-  </section>
+<main class="home">
+  <div class="intro">
+    <h1>This is Blip.</h1>
+    <p>He's a tiny robot who lives in a pixel display. He walks on stock charts, dances to whatever is playing, and goes to bed at eleven. When he's bored, he bangs on the glass.</p>
+    <a href="https://github.com/sathvik-vadari/blip">How he's made</a>
+  </div>
+  <button class="display" id="glass" type="button" aria-label="Knock on Blip's glass"><span class="screen"><canvas width="32" height="32"></canvas></span></button>
 </main>
-
-<footer class="out" id="out">
-  <div class="text">
-    <h2>Oh no. He got out.</h2>
-    <p>Point somewhere and he'll come over.</p>
-  </div>
-  <div class="floor">
-    <div class="display broken"><div class="screen"><canvas id="broken" width="32" height="32" role="img" aria-label="An empty display with cracked glass"></canvas></div></div>
-    <canvas id="free" width="32" height="32" role="img" aria-label="Blip, outside his display"></canvas>
-  </div>
-  <p class="small">Blip isn't affiliated with Spotify or iDotMatrix, and he's a robot who walks into walls, so nothing here is financial advice.</p>
-</footer>
 </body>
 </html>

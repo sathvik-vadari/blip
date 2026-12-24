@@ -2,113 +2,57 @@
 @font-face { font-family: Parkinsans; src: url(/fonts/parkinsans.woff2) format("woff2"); font-weight: 300 800; font-display: swap }
 
 :root {
-  --wall: light-dark(#b9c4e4, #181d38); --shelf: light-dark(#97a5d0, #2c3460); --floor: light-dark(#a7b4da, #10142a);
+  --wall: light-dark(#b9c4e4, #181d38);
   --ink: light-dark(#11152b, #eef0f7); --soft: light-dark(#333a60, #b4bddd); --panel: light-dark(#d3dbf1, #232a4e);
   --case: light-dark(#11152b, #090b16); --edge: light-dark(transparent, #2c3460); --glow: light-dark(transparent, rgb(205 214 255 / .4));
   --sun: #ffd65a; --on-sun: #11152b; --unlit: #131723; --gap: #05070d;
   --round: 24px; --led: 13px;
   color-scheme: light dark;
 }
-:root[data-lights="on"] { color-scheme: light }
-:root[data-lights="off"] { color-scheme: dark }
-
 * { box-sizing: border-box }
-html { scroll-behavior: smooth; overflow-x: clip }
-body { margin: 0; background: var(--wall); color: var(--ink); font: 400 1.125rem/1.55 Parkinsans, system-ui, sans-serif; transition: background-color .5s, color .5s }
-h1, h2 { margin: 0; line-height: 1.04; letter-spacing: -.035em; font-weight: 750; text-wrap: balance }
-h1 { font-size: clamp(2.75rem, 5.6vw, 5rem) }
-h2 { font-size: clamp(2.1rem, 4.4vw, 3.75rem) }
-p { margin: 0; color: var(--soft); max-width: 34em; text-wrap: pretty }
-a { color: inherit }
+body { margin: 0; background: var(--wall); color: var(--ink); font: 400 1.125rem/1.55 Parkinsans, system-ui, sans-serif }
+h1 { margin: 0; font-size: clamp(2.75rem, 6vw, 5.25rem); line-height: 1.04; letter-spacing: -.035em; font-weight: 750; text-wrap: balance }
+p { margin: 0; color: var(--soft); max-width: 30em; text-wrap: pretty }
 canvas { display: block; image-rendering: pixelated }
-:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; border-radius: 6px }
-section, .bar, footer .text, footer .small { padding-inline: max(20px, calc((100vw - 1280px) / 2)) }
-section { padding-block: clamp(72px, 11vw, 144px) }
-.text { display: grid; gap: 18px; justify-items: start }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 5px }
 
-.skip { position: absolute; left: 20px; top: -80px; background: var(--sun); color: var(--on-sun); padding: 12px 18px; border-radius: 99px; z-index: 1 }
-.skip:focus { top: 14px }
-
-.button { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 24px; border: 2px solid transparent; border-radius: 99px;
-  background: var(--sun); color: var(--on-sun); font: 650 1.0625rem/1 Parkinsans, system-ui, sans-serif; text-decoration: none; white-space: nowrap; cursor: pointer; transition: transform .15s }
-.button.plain { background: transparent; border-color: currentColor; color: var(--ink) }
-.button:hover { transform: translateY(-2px) }
-.button:active { transform: translateY(1px) scale(.98) }
-.actions, .choices { display: flex; flex-wrap: wrap; gap: 12px }
-
-/* A display: a black case, and one round light for every pixel. */
-.display { background: var(--case); padding: calc(var(--led) * 1.25); border-radius: var(--round); box-shadow: 0 0 0 1px var(--edge), 0 calc(var(--led) * 1.6) calc(var(--led) * 2.6) calc(var(--led) * -1.2) rgb(17 21 43 / .55); width: max-content; position: relative }
-.screen { position: relative; width: calc(var(--led) * 32); height: calc(var(--led) * 32); background: var(--unlit); isolation: isolate }
-.screen canvas { width: 100%; height: 100%; mix-blend-mode: lighten }
-.screen::after, .strip::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle closest-side, transparent 84%, var(--gap) 100%) 0 0 / var(--led) var(--led) }
-
-.bar { display: flex; justify-content: space-between; align-items: center; height: 72px }
-.name { font-weight: 800; font-size: 1.6rem; letter-spacing: -.04em; text-decoration: none }
-nav { display: flex; gap: 6px }
-.quiet { font: 600 1rem/1 Parkinsans, system-ui, sans-serif; color: var(--ink); background: none; border: 0; border-radius: 99px; padding: 14px; cursor: pointer; text-decoration: none }
-.quiet:hover { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px }
-
-.hero { overflow-x: clip; display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: clamp(32px, 6vw, 96px); align-items: center; padding-block: 20px clamp(64px, 8vw, 112px); min-height: calc(100dvh - 72px); --led: clamp(9px, min(1.15vw, 1.9dvh), 18px) }
+.home { min-height: 100svh; display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: clamp(32px, 7vw, 112px); align-items: center; max-width: 1320px; margin: auto; padding: 40px; --led: clamp(8px, min(1.2vw, 2.1dvh), 18px) }
 .intro { display: grid; gap: 24px; justify-items: start }
 .intro p { font-size: 1.25rem }
-.stand { position: relative }
-.stand .display { margin-inline: auto; cursor: pointer }
-.stand .display::before { content: ""; position: absolute; inset: 10%; background: var(--glow); filter: blur(70px); z-index: -1 }
-.shelf { height: 16px; background: var(--shelf); border-radius: 4px 0 0 4px; margin: 0 -100vw 0 -36px; transition: background-color .5s }
+.intro a { color: var(--ink); font-weight: 650; text-underline-offset: 6px; text-decoration-thickness: 2px; padding-block: 10px }
 
-.market { padding-inline: 0; display: grid; gap: 32px }
-.market > .text, .market > .choices { padding-inline: max(20px, calc((100vw - 1280px) / 2)) }
-.strip { position: relative; background: var(--unlit); overflow: hidden; cursor: crosshair; touch-action: pan-y; box-shadow: 0 0 0 1px var(--edge) }
-.strip canvas { mix-blend-mode: lighten }
-
-.day { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: clamp(32px, 7vw, 112px); align-items: center; --led: clamp(9px, 1vw, 14px) }
-label { font-weight: 650; margin-top: 12px }
-output { display: inline-block; min-width: 4.2em; font-weight: 800; font-variant-numeric: tabular-nums }
-input[type=range] { appearance: none; width: min(100%, 460px); height: 44px; margin: 0; background: linear-gradient(var(--ink), var(--ink)) center / 100% 4px no-repeat; cursor: grab }
-input[type=range]::-webkit-slider-thumb { appearance: none; width: 38px; height: 38px; border-radius: 99px; background: var(--sun); border: 4px solid var(--case) }
-input[type=range]::-moz-range-thumb { width: 30px; height: 30px; border-radius: 99px; background: var(--sun); border: 4px solid var(--case) }
-
-.music { display: grid; justify-items: center; text-align: center; gap: 22px; --led: clamp(8px, min(1.25vw, 1.35dvh), 18px) }
-.music .display { margin-block: 14px }
-
-.night { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: clamp(32px, 6vw, 96px); align-items: center }
-.phone { --led: 7px; display: grid; justify-items: center; gap: 20px; background: var(--case); color: #eef0f7; border-radius: calc(var(--round) * 1.75); padding: 44px 28px 36px; box-shadow: 0 0 0 1px var(--edge) }
-.phone .screen { border-radius: 0 }
-.phone .state { color: inherit; font-weight: 700; font-size: 1.35rem }
-.phone .button.plain { color: #eef0f7 }
-
-.build { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(32px, 6vw, 96px); align-items: start }
-.build .button { margin-top: 8px }
-dl { margin: 0; display: grid; gap: 14px }
-dl div { background: var(--panel); border-radius: var(--round); padding: 22px 26px; display: grid; gap: 8px }
-dt { font-weight: 700; font-size: 1.2rem }
-dd { margin: 0; overflow-x: auto }
-code { font: 500 1rem/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--soft); white-space: nowrap }
-
-.out { padding-top: clamp(56px, 8vw, 104px); background: linear-gradient(transparent 0 calc(100% - 150px), var(--floor) 0) }
-.floor { position: relative; height: clamp(240px, 34vw, 400px); margin-top: 20px; --led: clamp(5px, .75vw, 9px) }
-.floor .display { position: absolute; left: max(20px, calc((100vw - 1280px) / 2)); bottom: 34px; rotate: -5deg; transform-origin: bottom left }
-#free { position: absolute; bottom: 14px; left: 0; width: clamp(160px, 17vw, 256px); height: auto; aspect-ratio: 1; will-change: transform; pointer-events: none }
-.small { font-size: .95rem; max-width: none; padding-block: 28px 32px; background: var(--floor); color: var(--soft) }
+/* A display: a dark case, and one round light for every pixel. */
+.display { display: block; border: 0; padding: calc(var(--led) * 1.25); background: var(--case); border-radius: var(--round); box-shadow: 0 0 0 1px var(--edge), 0 calc(var(--led) * 1.6) calc(var(--led) * 2.6) calc(var(--led) * -1.2) rgb(17 21 43 / .55), 0 0 calc(var(--led) * 9) var(--glow); width: max-content }
+button.display { cursor: pointer }
+.screen { display: block; position: relative; width: calc(var(--led) * 32); height: calc(var(--led) * 32); background: var(--unlit); isolation: isolate }
+.screen canvas { width: 100%; height: 100%; mix-blend-mode: lighten }
+.screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle closest-side, transparent 84%, var(--gap) 100%) 0 0 / var(--led) var(--led) }
 
 @media (max-width: 860px) {
-  .hero, .day, .night, .build { grid-template-columns: minmax(0, 1fr) }
-  .hero { min-height: 0; gap: 36px; padding-block: 12px 64px; --led: clamp(8px, 2.45vw, 14px) }
-  .day, .music { --led: clamp(8px, 2.3vw, 13px) }
-  .day .display, .night .phone { margin-inline: auto }
-  .shelf { margin-inline: -20px; border-radius: 0 }
+  .home { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 40px; padding: 28px 20px; --led: clamp(8px, 2.45vw, 14px) }
+  .home .display { order: -1; margin-inline: auto }
 }
+/* whole pixels keep every light the same size */
 @supports (width: round(down, 10.5px, 1px)) {
-  .hero { --led: round(down, clamp(9px, min(1.15vw, 1.9dvh), 18px), 1px) }
-  .day { --led: round(down, clamp(9px, 1vw, 14px), 1px) }
-  .music { --led: round(down, clamp(8px, min(1.25vw, 1.35dvh), 18px), 1px) }
-  .floor { --led: round(down, clamp(5px, .75vw, 9px), 1px) }
-  @media (max-width: 860px) {
-    .hero { --led: round(down, clamp(8px, 2.45vw, 14px), 1px) }
-    .day, .music { --led: round(down, clamp(8px, 2.3vw, 13px), 1px) }
-  }
+  .home { --led: round(down, clamp(8px, min(1.2vw, 2.1dvh), 18px), 1px) }
+  @media (max-width: 860px) { .home { --led: round(down, clamp(8px, 2.45vw, 14px), 1px) } }
 }
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto }
-  body, .button, .shelf { transition: none }
-}
+
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 24px; border: 2px solid transparent; border-radius: 99px; background: var(--sun); color: var(--on-sun); font: 650 1.0625rem/1 Parkinsans, system-ui, sans-serif; white-space: nowrap; cursor: pointer }
+.button.plain { background: transparent; border-color: currentColor; color: var(--ink) }
+.button:active { transform: scale(.98) }
+.actions { display: flex; flex-wrap: wrap; gap: 12px }
+.quiet { font: 600 1rem/1 Parkinsans, system-ui, sans-serif; color: var(--soft); background: none; border: 0; padding: 14px; cursor: pointer }
+
+/* The private remote, at /remote */
+.remote main { min-height: 100svh; display: grid; justify-items: center; align-content: center; gap: 36px; padding: 28px 20px; text-align: center; --led: 9px }
+.remote h1 { font-size: clamp(2rem, 8vw, 2.75rem) }
+.remote form, .remote #room { display: grid; justify-items: center; gap: 16px; padding: 0; width: min(100%, 420px) }
+.remote [hidden] { display: none !important }
+.remote label { font-weight: 650 }
+.remote input { width: 100%; height: 56px; padding: 0 22px; border: 2px solid var(--ink); border-radius: 99px; background: var(--panel); color: var(--ink); font: inherit; text-align: center }
+.remote .actions { justify-content: center; margin-top: 8px }
+.remote .actions .button { min-width: 150px; min-height: 60px }
+.remote p { min-height: 3.1em }
+.remote .wrong { min-height: 1.55em; color: var(--ink); font-weight: 650 }
+.button:disabled { opacity: .55; cursor: default }
