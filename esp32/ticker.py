@@ -175,7 +175,7 @@ def show_index(display, watchlist, prices):
     play(display, pick("up_" if new >= old else "down_"), percent(new, old), GREEN if new >= old else RED)
     summary(watchlist.STOCKS, watchlist.BASE, prices)
     display.show()
-    time.sleep(3)
+    display.pause(3000)
 
 
 def fetch_top_mover(tickers):
@@ -222,9 +222,57 @@ class Display:
                 raise OSError("display: no " + what)
             time.sleep_ms(10)
 
+    # He is asleep from NIGHT's start to its end, and whenever he is sent to sleep from the phone.
+    awake_until = asleep_until = 0
+    stop = False  # what is playing should end, because he was sent to sleep
+    remote = None
+
     def wake(self):
         import config
+        self.asleep_until = 0
         self.awake_until = time.time() + config.AWAKE_MINUTES * 60
+
+    def sleep(self):
+        """Until he is woken, or until the morning."""
+        import config
+        now = time.time()
+        left = ((config.NIGHT or (0, 8))[1] - config.UTC_OFFSET) * 3600 - now % 86400
+        while left < 7200:  # not if the morning is nearly here: then he was just sent to sleep for the day
+            left += 86400
+        self.asleep_until, self.awake_until, self.stop = now + int(left), 0, True
+
+    def resting(self):
+        import config
+        now = time.time()
+        if now < self.asleep_until:
+            return True
+        self.asleep_until = 0
+        return bool(config.NIGHT) and time.gmtime()[0] >= 2026 and now >= self.awake_until and is_night(local(now)[3], config.NIGHT)
+
+    def state(self):
+        """For the phone: "asleep" or "awake", and until when."""
+        import config
+        resting = self.resting()
+        until = self.asleep_until
+        if not until and config.NIGHT:
+            night = is_night(local(time.time())[3], config.NIGHT)
+            until = self.awake_until if night and not resting else 0
+            if not until:
+                return ("asleep" if resting else "awake"), "until %d:00" % config.NIGHT[resting]
+        note = "until %d:%02d" % local(until)[3:5] if until else ""
+        return ("asleep", note + ", or until you wake him") if resting else ("awake", note)
+
+    def pause(self, ms):
+        """Waits, and looks after the phone page meanwhile. Ends early if he is sent to sleep."""
+        end = time.ticks_add(time.ticks_ms(), ms)
+        while True:
+            if self.remote:
+                self.remote.serve(self)
+            self.watchdog.feed()
+            left = time.ticks_diff(end, time.ticks_ms())
+            if left <= 0 or self.stop:
+                return
+            time.sleep_ms(min(left, 50))
 
     def off(self):
         """Frees Bluetooth's memory. The display keeps its picture; the next show() reconnects."""
@@ -277,15 +325,16 @@ class Display:
     def frame(self, ms):
         """Sends PICTURE as the next one of a moving picture, and waits until it has shown for ms."""
         self.write(packet(), fast=True)
-        time.sleep_ms(max(0, ms - time.ticks_diff(time.ticks_ms(), self.last)))
+        self.pause(ms - time.ticks_diff(time.ticks_ms(), self.last))
         self.last = time.ticks_ms()
-        self.watchdog.feed()
 
     def perform(self, moves, seconds=None):
         """Shows what a generator draws: it yields once for each picture, with its milliseconds.
         After the given seconds it stops, and the generator can go on another time."""
         start = self.last = None
         for ms in moves:
+            if self.stop:
+                break
             if start is None:
                 self.show()
                 start = self.last = time.ticks_ms()
@@ -378,40 +427,55 @@ def play(display, name, caption=None, color=None):
         display.perform(scene(f, caption, color))
 
 
+def local(seconds):
+    import config
+    return time.gmtime(seconds + int(config.UTC_OFFSET * 3600))
+
+
 def is_night(hour, night):
     start, end = night
     return start <= hour < end if start < end else hour >= start or hour < end
 
 
-def sleep_at_night(display, watchdog):
-    """Keeps the display black at night. Switching it off and on wakes it for a while, and so does
-    the board's BOOT button. Returns whether it slept.
+def rest(display, player, watchdog):
+    """Keeps the display black while Blip is asleep. What wakes him: the phone page, music (unless he was
+    sent to sleep), the board's BOOT button, and switching the display off and on. Returns whether he slept.
 
     Black rather than the screen-off command, after which the display's power button would only
     light the screen: it wouldn't restart, and that is the only sign of a button the board gets."""
-    import config, machine
+    import machine
     boot = machine.Pin(0, machine.Pin.IN, machine.Pin.PULL_UP)
-    rounds, restarted = 0, False
-    while config.NIGHT and time.gmtime()[0] >= 2026 and time.time() > display.awake_until \
-            and is_night(time.gmtime(time.time() + int(config.UTC_OFFSET * 3600))[3], config.NIGHT):
+    rounds, stretch = 0, True
+    display.stop = False
+    while display.resting():
         if rounds == 0:
             print("good night")
-            play(display, "night.blip")
+            play(display, "bye.blip" if display.asleep_until else "night.blip")
         if display.conn is None:  # it was switched off, and this waits until it is on again
             display.connect()
             display.wake()
-            restarted = True
+            stretch = False  # when the display starts, it shows Blip waking up by itself
         elif not boot.value():
             display.wake()
+        elif player and not display.asleep_until and rounds % 40 == 39:  # every 20 seconds
+            try:
+                if online(display, now_playing, player):
+                    display.awake_until = time.time() + 60  # show_music() goes on from here
+                    stretch = False
+            except Exception as e:
+                print("spotify failed:", repr(e))
+            if stretch and display.conn is None:  # that was online(), not the power button
+                blank()
+                display.show()
         elif rounds % 60 == 0:  # every 30 seconds, in case its other button lit up its own screens
             blank()
             display.show()
         rounds += 1
-        watchdog.feed()
-        time.sleep_ms(500)
+        display.stop = False
+        display.pause(500)
     if rounds:
         print("good morning")
-        if not restarted:  # when the display starts, it shows Blip waking up by itself
+        if stretch:
             play(display, "wake.blip")
     return rounds > 0
 
@@ -438,7 +502,7 @@ def show_music(player, display, watchdog):
     import gc, song
     current = None
     while True:
-        if sleep_at_night(display, watchdog):
+        if rest(display, player, watchdog):
             current = None  # draw the song again
         try:
             playing = online(display, now_playing, player)
@@ -447,6 +511,7 @@ def show_music(player, display, watchdog):
             return
         if not playing:
             return
+        display.awake_until = max(display.awake_until, time.time() + 60)  # he stays up for the music
         new = playing[0].encode() != current
         if new:
             gc.collect()
@@ -465,7 +530,7 @@ def show_music(player, display, watchdog):
 
 
 def run():
-    import config, gc, machine, network, tiny, wifi_login
+    import config, gc, machine, network, remote, tiny, wifi_login
     machine.freq(240000000)  # full speed, for the moving pictures
     gc.threshold(6000)  # tidy up often: when memory looks full, MicroPython borrows more before it tidies up, see online()
     try:
@@ -485,6 +550,7 @@ def run():
     watchdog = machine.WDT(timeout=(config.SECONDS_PER_SLIDE + 150) * 1000)  # restarts the board if anything hangs
     display = Display()
     display.watchdog = watchdog
+    network.hostname("blip")  # the phone page is at blip.local
     wifi = network.WLAN(network.STA_IF)
     wifi.active(True)
     wifi.connect(wifi_login.NAME, wifi_login.PASSWORD)
@@ -497,7 +563,8 @@ def run():
         display.show()
         time.sleep(30)
         raise OSError("no Wi-Fi: run setup_board.py --wifi, and use the 2.4 GHz network")
-    print("wifi connected")
+    print("wifi connected, phone page at http://blip.local or http://" + wifi.ifconfig()[0])
+    display.remote = remote.Remote()
     try:
         set_clock()
     except OSError as e:
@@ -508,7 +575,7 @@ def run():
     failures = 0
     while failures < 10:
         for number, (get, show, what) in enumerate(slides, 1):
-            sleep_at_night(display, watchdog)
+            rest(display, player, watchdog)
             if player:
                 show_music(player, display, watchdog)
             try:
@@ -524,7 +591,7 @@ def run():
                 show(display, what, got)
                 got = None  # see online()
                 print("slide", number, "of", len(slides), "free memory", gc.mem_free())
-                time.sleep_ms(max(3000, config.SECONDS_PER_SLIDE * 1000 - time.ticks_diff(time.ticks_ms(), start)))
+                display.pause(max(3000, config.SECONDS_PER_SLIDE * 1000 - time.ticks_diff(time.ticks_ms(), start)))
             if number in (len(slides) // 2, len(slides)):
                 play(display, pick("idle_"))
     raise OSError("10 slides failed in a row")

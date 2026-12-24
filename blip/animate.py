@@ -72,6 +72,7 @@ SCENES = {}
 ASLEEP = dict(eyes="sleep", mouth="flat", awake=False, cap=True)
 SCENES["night"] = ([f(700)] + WAVE + [f(400), f(500, eyes="half", mouth="flat")] + STRETCH[:-3] + [f(500, eyes="half", mouth="flat"), f(500, arms=("down", (4, -13)), eyes="half", mouth="flat"), f(700, cap=True, eyes="half", mouth="smile"), f(300, cap=True, eyes="shut", mouth="flat", nod=1),
     f(400, cap=True, eyes="half", mouth="flat"), f(600, cap=True, eyes="shut", mouth="flat", nod=1)] + [f(700, b, zs=z, nod=1, tall=z % 2, **ASLEEP) for z, b in ((0, 1), (1, 1), (2, 1), (3, 1), (0, 1), (1, .85), (2, .7), (3, .5), (0, .35), (1, .2), (2, .1))] + [f(300, 0)])
+SCENES["bye"] = WAVE[:4] + [f(300, eyes="shut", mouth="flat", nod=1)] + [f(200, b, eyes="sleep", mouth="flat", awake=False, nod=1) for b in (1, .7, .4, .2, .08, 0)]
 SCENES["wake"] = ([f(650, b, zs=z, nod=1, tall=z % 2, **ASLEEP) for z, b in ((3, .15), (2, .4), (1, .7), (0, 1))] + [f(400, cap=True, eyes="half", mouth="flat"), f(300, cap=True, eyes="shut", mouth="flat"), f(500, cap=True, eyes="half", mouth="flat"), f(300, eyes="half", mouth="flat")]
     + STRETCH + blink() + [f(300)] + WAVE + [f(600)])
 
