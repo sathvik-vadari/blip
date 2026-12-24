@@ -16,7 +16,8 @@ Then open `/remote` on your phone, type the key once, and add the page to your h
 
 ## How it works
 
-The board asks `/api/blip` every 15 seconds or so which button was pressed. A button counts for 15 minutes.
+The board asks `/api/blip` which button was pressed: every 15 seconds or so while he is on, and every 5 while he
+is off. A button counts for 15 minutes.
 After 10 wrong keys, an address has to wait 15 minutes.
 
 The pictures in `scenes/` come from `python blip/web.py`. The font is Parkinsans, under the Open Font License
