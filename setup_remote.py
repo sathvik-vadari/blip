@@ -13,13 +13,9 @@ def try_key(host, key):
     ask = urllib.request.Request(f"https://{host}/api/blip", headers={"Authorization": f"Bearer {key}", "User-Agent": "blip-setup"})
     try:
         with urllib.request.urlopen(ask, timeout=20) as answer:
-            json.load(answer)
-        return None
+            return None if answer.read(9) in (b"on", b"off", b"away") else "There's no remote at that address."
     except urllib.error.HTTPError as e:
-        try:
-            return json.load(e)["error"]
-        except (ValueError, KeyError):
-            return f"There's no remote at that address (HTTP {e.code})."
+        return e.read(200).decode() if e.code in (401, 429, 503) else f"There's no remote at that address (HTTP {e.code})."
     except (OSError, ValueError):
         return "The site didn't answer. Check the address."
 

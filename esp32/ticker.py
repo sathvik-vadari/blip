@@ -228,48 +228,26 @@ class Display:
                 raise OSError("display: no " + what)
             time.sleep_ms(10)
 
-    # He is asleep from NIGHT's start to its end, and whenever he is sent to sleep from the phone.
-    awake_until = asleep_until = 0
-    stop = False  # what is playing should end, because he was sent to sleep
+    # He is off at night, and from the remote's Off until its On.
+    off = False
+    awake_until = 0  # at night he can be on for a while
+    stop = False  # what is playing should end, because he was switched off
     remote = website = None
 
-    def wake(self):
+    def switch(self, on):
+        """What the remotes do."""
         import config
-        self.asleep_until = 0
+        self.off, self.stop = not on, not on
         self.awake_until = time.time() + config.AWAKE_MINUTES * 60
-
-    def sleep(self):
-        """Until he is woken, or until the morning."""
-        import config
-        now = time.time()
-        left = ((config.NIGHT or (0, 8))[1] - config.UTC_OFFSET) * 3600 - now % 86400
-        while left < 7200:  # not if the morning is nearly here: then he was just sent to sleep for the day
-            left += 86400
-        self.asleep_until, self.awake_until, self.stop = now + int(left), 0, True
 
     def resting(self):
         import config
         now = time.time()
-        if now < self.asleep_until:
-            return True
-        self.asleep_until = 0
-        return bool(config.NIGHT) and time.gmtime()[0] >= 2026 and now >= self.awake_until and is_night(local(now)[3], config.NIGHT)
-
-    def state(self):
-        """For the phone: "asleep" or "awake", and until when."""
-        import config
-        resting = self.resting()
-        until = self.asleep_until
-        if not until and config.NIGHT:
-            night = is_night(local(time.time())[3], config.NIGHT)
-            until = self.awake_until if night and not resting else 0
-            if not until:
-                return ("asleep" if resting else "awake"), "until %d:00" % config.NIGHT[resting]
-        note = "until %d:%02d" % local(until)[3:5] if until else ""
-        return ("asleep", note + ", or until you wake him") if resting else ("awake", note)
+        return self.off or bool(config.NIGHT) and time.gmtime()[0] >= 2026 and now >= self.awake_until \
+            and is_night(time.gmtime(now + int(config.UTC_OFFSET * 3600))[3], config.NIGHT)
 
     def pause(self, ms):
-        """Waits, and looks after the phone page meanwhile. Ends early if he is sent to sleep."""
+        """Waits, and answers the remote meanwhile. Ends early if he is switched off."""
         end = time.ticks_add(time.ticks_ms(), ms)
         while True:
             if self.remote:
@@ -280,7 +258,7 @@ class Display:
                 return
             time.sleep_ms(min(left, 50))
 
-    def off(self):
+    def disconnect(self):
         """Frees Bluetooth's memory. The display keeps its picture; the next show() reconnects."""
         self.ble.active(False)
         self.conn = None
@@ -296,14 +274,14 @@ class Display:
         self.ble.gap_scan(20000, 60000, 30000, True)
         self._wait(lambda: self.addr, 20, "display in range")
         self.ble.gap_scan(None)
-        for _ in range(4):  # the first try often fails
+        for _ in range(8):  # after a restart, the display often refuses a few times
             self.lost = False
             self.ble.gap_connect(self.addr[0], self.addr[1], 5000, 7500, 15000)  # talk every 7.5 to 15 ms: twice as fast
             self._wait(lambda: self.conn is not None or self.lost, 10, "connection")
             if self.conn is not None:
                 break
             print("connecting again")
-            time.sleep_ms(500)
+            time.sleep(1)
         else:
             raise OSError("display: no connection")
         self.ble.gattc_exchange_mtu(self.conn)
@@ -375,7 +353,7 @@ def online(display, work, *args):
             if last_try or answer:
                 raise
             print("retrying without bluetooth after", repr(e))
-            display.off()
+            display.disconnect()
 
 
 def set_clock():
@@ -433,18 +411,13 @@ def play(display, name, caption=None, color=None):
         display.perform(scene(f, caption, color))
 
 
-def local(seconds):
-    import config
-    return time.gmtime(seconds + int(config.UTC_OFFSET * 3600))
-
-
 def is_night(hour, night):
     start, end = night
     return start <= hour < end if start < end else hour >= start or hour < end
 
 
 def check_in(display):
-    """Asks the website now and then if the phone wants something, see remote.py."""
+    """Asks the website now and then if he should be on or off, see remote.py."""
     if display.website and display.website.due():
         try:
             set_clock()
@@ -454,8 +427,8 @@ def check_in(display):
 
 
 def rest(display, player, watchdog):
-    """Keeps the display black while Blip is asleep. What wakes him: the phone page, music (unless he was
-    sent to sleep), the board's BOOT button, and switching the display off and on. Returns whether he slept.
+    """Keeps the display black at night and while he is switched off. What brings him back: the remotes, music
+    (at night only), the board's BOOT button, and switching the display off and on. Returns whether he slept.
 
     Black rather than the screen-off command, after which the display's power button would only
     light the screen: it wouldn't restart, and that is the only sign of a button the board gets."""
@@ -466,14 +439,14 @@ def rest(display, player, watchdog):
     while display.resting():
         if rounds == 0:
             print("good night")
-            play(display, "bye.blip" if display.asleep_until else "night.blip")
+            play(display, "bye.blip" if display.off else "night.blip")
         if display.conn is None:  # it was switched off, and this waits until it is on again
             display.connect()
-            display.wake()
+            display.switch(True)
             stretch = False  # when the display starts, it shows Blip waking up by itself
         elif not boot.value():
-            display.wake()
-        elif player and not display.asleep_until and rounds % 40 == 39:  # every 20 seconds
+            display.switch(True)
+        elif player and not display.off and rounds % 40 == 39:  # every 20 seconds
             try:
                 if online(display, now_playing, player):
                     display.awake_until = time.time() + 60  # show_music() goes on from here
@@ -594,7 +567,7 @@ def run():
     except OSError as e:
         print("clock:", repr(e))  # now_playing() tries again
     display.connect()
-    display.wake()  # the display or the board was just switched on, so show something
+    display.switch(True)  # the display or the board was just switched on, so show something
     display.write(b"\x05\x00\x07\x01\x01")  # it may still be asleep from before a restart
     failures = 0
     while failures < 10:

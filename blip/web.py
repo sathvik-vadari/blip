@@ -7,14 +7,13 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(HERE, "blip")]
-from animate import ASLEEP, L, NEAR, R, SCENES, WAVE, bang, f, frame, pictures
+from animate import L, NEAR, R, SCENES, WAVE, bang, f, frame, pictures
 
 SITE = os.path.join(HERE, "site")
 LOOKS = [f(100, look=x, nod=y) for y in (-1, 0, 1) for x in (-1, -.5, 0, .5, 1)] + [f(100, eyes="shut"), f(100, eyes="wide", mouth="o"), f(100, eyes="happy")]
 KNOCK = ([f(350, eyes="wide", mouth="o"), f(130, eyes="shut", mouth="o"), f(300, eyes="wide", mouth="o")] + [f(190, s=k, head=h, step=(-1) ** i) for i, (k, h) in enumerate(((1.1, 6), (1.25, 4), (1.35, 3)))]
     + [f(350, hands=[(*L, 4), (*R, 4)], **NEAR)] + bang((0, 0)) + bang((0, 0), False, True) + bang((0, 0), True, True) + [f(500, hands=[(*L, 4), (*R, 4)], mouth="flat", **NEAR), f(700, eyes="happy", **NEAR)]
     + [f(190, s=k, head=h, step=(-1) ** i) for i, (k, h) in enumerate(((1.35, 3), (1.25, 4), (1.1, 6)))] + WAVE[:4])
-SNORE = [f(800, .75, zs=z, nod=1, tall=z % 2, **ASLEEP) for z in (0, 1, 2, 3)]
 
 
 def sheet(name, pics):
@@ -29,7 +28,7 @@ def sheet(name, pics):
 if __name__ == "__main__":
     times = {}
     scenes = {name: steps for name, steps in SCENES.items() if name == "wake" or name.startswith("idle_")}
-    scenes.update(looks=LOOKS, knock=KNOCK, snore=SNORE)
+    scenes.update(looks=LOOKS, knock=KNOCK)
     for name, steps in scenes.items():
         pics = pictures(steps) if name != "looks" else [[frame(**k), ms, b] for ms, b, k in steps]
         sheet(name, pics)

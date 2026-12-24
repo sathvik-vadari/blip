@@ -5,35 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blip's remote</title>
 <meta name="robots" content="noindex">
-<meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Blip">
-<link rel="icon" href="/icon.png">
 <link rel="apple-touch-icon" href="/icon.png">
 <link rel="stylesheet" href="/style.css">
 <script type="module" src="/remote.js"></script>
 </head>
 <body class="remote">
-<main>
-  <div class="display"><div class="screen"><canvas id="blip" width="32" height="32" role="img" aria-label="Blip"></canvas></div></div>
-
-  <form id="door" hidden>
-    <h1>Who's there?</h1>
-    <label for="key">Blip's key</label>
-    <input id="key" name="key" type="password" autocomplete="current-password" required aria-describedby="wrong">
-    <p id="wrong" class="wrong" role="alert"></p>
-    <button class="button">Come in</button>
-  </form>
-
-  <section id="room" hidden>
-    <h1 id="state" aria-live="polite">Looking for Blip</h1>
-    <p id="note"></p>
-    <div class="actions">
-      <button class="button" type="button" data-wish="wake">Wake up</button>
-      <button class="button plain" type="button" data-wish="sleep">Sleep</button>
-    </div>
-    <button class="quiet" id="leave" type="button">Forget the key on this phone</button>
-  </section>
-</main>
+<p id="state" role="status">Blip</p>
+<form id="door" hidden><label for="key">Key</label><input id="key" type="password" autocomplete="current-password" required><button>OK</button></form>
+<div id="buttons" hidden><button value="on">On</button><button value="off">Off</button></div>
 </body>
 </html>

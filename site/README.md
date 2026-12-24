@@ -1,7 +1,7 @@
 # Blip's website
 
-`/` introduces Blip. `/remote` is his private remote: it asks for a key, and then you can wake him or send him
-to sleep from anywhere. No build step and no packages.
+`/` introduces Blip. `/remote` is his private remote: it asks for a key, and then it has two buttons, On and
+Off, that work from anywhere. No build step and no packages.
 
 ## Put it on Vercel
 
@@ -19,8 +19,8 @@ Then open `/remote` on your phone, type the key once, and add the page to your h
 
 ## How it works
 
-The phone leaves a wish at `/api/blip`, and the board picks it up when it checks in, every 15 seconds or so. A
-wish expires after 15 minutes. After 10 wrong keys, an address has to wait 15 minutes.
+The board asks `/api/blip` every 15 seconds or so which button was pressed. A button counts for 15 minutes.
+After 10 wrong keys, an address has to wait 15 minutes.
 
 The pictures in `scenes/` come from `python blip/web.py`. The font is Parkinsans, under the Open Font License
 (`fonts/OFL.txt`).

@@ -47,12 +47,12 @@ while "--wifi" in sys.argv:
         break
     print(f"Didn't connect: {result}. Try again, or press Ctrl-C to stop.\n")
 os.chdir(os.path.join(HERE, "esp32"))
-files = [f for f in ("config.py", "watchlist.py", "main.py", "page.html") if os.path.exists(f)]  # watchlist.py is optional
+files = [f for f in ("config.py", "watchlist.py", "main.py") if os.path.exists(f)]  # watchlist.py is optional
 with tempfile.TemporaryDirectory() as folder:
-    for name in ("https", "jpeg", "remote", "roots", "song", "spotify", "ticker", "tiny"):  # compiled, to save the board's memory
+    for name in ("https", "jpeg", "remote", "song", "spotify", "ticker", "tiny"):  # compiled, to save the board's memory
         files.append(os.path.join(folder, name + ".mpy"))
         if subprocess.run([sys.executable, "-m", "mpy_cross", name + ".py", "-o", files[-1]]).returncode:
             sys.exit("Could not compile the program. Run: pip install mpy-cross")
-    board("cp", *files, ":")
+    board("cp", "-r", *files, "roots", ":")
 board("reset")
 print("Done. Charts should appear on the display within a minute.")

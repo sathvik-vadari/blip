@@ -1,6 +1,11 @@
-"""Two ways to wake Blip or send him to sleep: a small page on the home network, http://blip.local, and the
-website's private remote, where the phone leaves a wish that the board picks up."""
+"""Two remotes with an On and an Off button: http://blip.local at home, and the website's /remote from anywhere,
+where the board asks now and then which button was pressed."""
 import json, socket, time
+
+PAGE = """HTTP/1.0 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store\r\n\r\n<!doctype html><meta name=viewport content="width=device-width">
+<title>Blip</title><style>body{font:700 24px system-ui;text-align:center;background:#181d38;color:#fff;padding-top:20vh}
+button{font:inherit;width:40%%;height:90px;margin:8px;border:0;border-radius:45px}</style>
+<p>Blip is %s</p><form method=post><button formaction=/on>On</button><button formaction=/off>Off</button></form>"""
 
 
 class Remote:
@@ -19,34 +24,21 @@ class Remote:
             return
         try:
             visitor.settimeout(0.5)  # phones also open connections that never ask for anything
-            self.answer(visitor, display)
+            ask = visitor.readline(200)
+            for _ in range(40):  # the rest of the request doesn't matter
+                if visitor.readline(1000) in (b"\r\n", b""):
+                    break
+            if ask.startswith((b"POST /on ", b"POST /off ")):
+                display.switch(ask.startswith(b"POST /on "))
+                visitor.write(b"HTTP/1.0 303 See Other\r\nLocation: /\r\n\r\n")
+            elif ask.startswith(b"GET / "):
+                visitor.write((PAGE % ("off" if display.resting() else "on")).encode())
+            else:
+                visitor.write(b"HTTP/1.0 404 Not Found\r\n\r\n")
         except OSError:
             pass
         finally:
             visitor.close()
-
-    def answer(self, visitor, display):
-        ask = visitor.readline(200).split()
-        for _ in range(40):  # the rest of the request doesn't matter
-            if visitor.readline(1000) in (b"\r\n", b"\n", b""):
-                break
-        if len(ask) < 2:
-            return
-        if ask[0] == b"POST" and ask[1] in (b"/wake", b"/sleep"):
-            print("remote:", ask[1].decode())
-            if ask[1] == b"/wake":
-                display.wake()
-            else:
-                display.sleep()
-            visitor.write(b"HTTP/1.0 303 See Other\r\nLocation: /\r\nContent-Length: 0\r\n\r\n")
-        elif ask[0] == b"GET" and ask[1] == b"/":
-            state, note = display.state()
-            visitor.write(b"HTTP/1.0 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\n\r\n")
-            with open("page.html") as page:
-                for line in page:
-                    visitor.write(line.replace("STATE", state).replace("NOTE", note).encode())
-        else:
-            visitor.write(b"HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n")
 
 
 class Website:
@@ -61,18 +53,16 @@ class Website:
         return time.time() >= self.next
 
     def check_in(self, display):
-        """Tells the site how he is, and does what the phone wished for."""
         import https
         self.next = time.time() + 60  # if this fails
-        status, head, s = https.request("POST", self.host, "/api/blip", "Authorization: Bearer %s\r\nContent-Type: application/json\r\n" % self.key,
-                                        json.dumps({"state": " ".join(display.state())}).encode())
+        status, head, s = https.request("POST", self.host, "/api/blip", "Authorization: Bearer %s\r\n" % self.key,
+                                        b"off" if display.resting() else b"on")
         try:
-            if status != 200:
-                raise OSError("website: HTTP %d" % status)
-            wish = json.load(s).get("wish")
+            pressed = s.read(3) if status == 200 else None
         finally:
             s.close()
-        self.next = time.time() + (0 if wish else 15)  # after a wish, tell the phone at once that it's done
-        if wish:
-            print("website:", wish)
-            (display.wake if wish == "wake" else display.sleep)()
+        if status != 200:
+            raise OSError("website: HTTP %d" % status)
+        self.next = time.time() + (0 if pressed else 15)  # after a button, tell the phone at once that it's done
+        if pressed:
+            display.switch(pressed == b"on")
