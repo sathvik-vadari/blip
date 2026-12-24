@@ -7,3 +7,5 @@ spotify.json
 # personal settings
 watchlist.py
 holdings.py
+# this computer only
+.claude/

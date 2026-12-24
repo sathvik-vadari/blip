@@ -178,10 +178,10 @@ def moonwalk(i):
         for a in range(5):
             for b in range(4): p.dot(27 + a, 9 + b + (i + a // 2) % 2, GREEN)
     return draw
-R = dict(s=.55, eyes="happy")
-SCENES["up_moon"] = ([f(500, c=6, floor=23, behind=rocket(20, 13, 0), **R), f(220, c=6, floor=23, arms=("down", (5, -9)), behind=rocket(20, 13, 0), **R), f(220, c=6, floor=23, arms=("down", (7, -5)), behind=rocket(20, 13, 0), **R), f(220, c=6, floor=23, arms=("down", (5, -9)), behind=rocket(20, 13, 0), **R)]
+RIDE = dict(s=.55, eyes="happy")
+SCENES["up_moon"] = ([f(500, c=6, floor=23, behind=rocket(20, 13, 0), **RIDE), f(220, c=6, floor=23, arms=("down", (5, -9)), behind=rocket(20, 13, 0), **RIDE), f(220, c=6, floor=23, arms=("down", (7, -5)), behind=rocket(20, 13, 0), **RIDE), f(220, c=6, floor=23, arms=("down", (5, -9)), behind=rocket(20, 13, 0), **RIDE)]
     + [f(130, s=0, behind=together(rocket(20 + i % 2, 13, 0, 3 + i % 3), smoke(i))) for i in range(7)] + [f(110, s=0, behind=together(rocket(20, y, 0, 8), smoke(i))) for i, y in enumerate((11, 7, 1, -7, -16))]
-    + [f(130, c=11 - (i % 4 == 1), floor=16 + (i % 4 == 2), arms=((5, -7 + i % 2 * 3), (6, 1)), behind=sky(i, max(0, i - 6) // 2), front=rocket(17 - (i % 4 == 1), 16 + (i % 4 == 2), 45, 5 + i % 3), **R) for i in range(22)]
+    + [f(130, c=11 - (i % 4 == 1), floor=16 + (i % 4 == 2), arms=((5, -7 + i % 2 * 3), (6, 1)), behind=sky(i, max(0, i - 6) // 2), front=rocket(17 - (i % 4 == 1), 16 + (i % 4 == 2), 45, 5 + i % 3), **RIDE) for i in range(22)]
     + [f(200, s=.65, c=13, floor=21 - (0, 2, 3, 2)[i % 4], eyes="happy", arms=both(6, -10) if i % 4 in (1, 2) else both(5, 3), behind=moonwalk(i // 2)) for i in range(12)])
 def arrow(y):
     def draw(p):
@@ -198,7 +198,7 @@ SCENES["down_arrow"] = ([f(700, eyes="happy", **S), f(400, **S), f(500, eyes="wi
 def weather(x, i, rain=True):
     rnd = random.Random(9); drops = [(rnd.randrange(-7, 8), rnd.randrange(18)) for _ in range(12)]
     def draw(p):
-        for a, b in drops if rain else (): y = 5 + (b + 3 * i) % 18; p.dot(x + a, y, RED); p.dot(x + a, y + 1, RED)
+        for a, b in drops if rain else (): y = 5 + (b + 3 * i) % 18; p.dot(x + a, y, GLASS); p.dot(x + a, y + 1, GLASS)
         p.block(x, 1, 18, 5, 2, CLOUD); p.block(x - 2, 0, 8, 3, 1, CLOUD)
     return draw
 T = dict(s=.65, floor=23)
