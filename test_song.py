@@ -1,54 +1,41 @@
 """Checks on the Mac how esp32/song.py lays out the song screen.
 
-  python test_song.py             # checks only
-  python test_song.py --preview   # also writes preview-song.png
+  python test_song.py
 """
-import sys
-from PIL import Image
+import random, sys
 
 sys.path.insert(0, "esp32")
-import song
-from ticker import MID, ROW, SIZE, WHITE
+import song, tiny
+from ticker import ROW, SIZE
 
-names = lambda title, artist="Someone": [s for s, color in song.lines(title, artist)]
-assert names("Halo", "Beyonc\u00e9") == ["Halo", "Beyonce"]
-assert song.lines("Halo", "X") == ((("Halo", WHITE), ("X", MID)))
-assert names("Blinding Lights") == ["Blinding", "Lights"]  # fits on two lines, so no scrolling
-assert names("Help! - Remastered 2009") == ["Help!", "Someone"]
-assert names("Stay (with Justin Bieber)") == ["Stay", "Someone"]
-assert names("Never Gonna Give You Up") == ["Never Gonna Give You Up", "Someone"]
-assert names("(I Can't Get No) Satisfaction")[0] == "(I Can't Get No) Satisfaction"
-assert names("D\u00e9j\u00e0 vu \u2728") == ["Deja vu", "Someone"]
-assert names("\u591c\u306b\u99c6\u3051\u308b", "YOASOBI") == ["", "YOASOBI"]
+assert song.names("Halo", "Beyonc\u00e9") == ("Halo", "Beyonce")
+assert song.names("Help! - Remastered 2009", "X") == ("Help!", "X")
+assert song.names("Stay (with Justin Bieber)", "X") == ("Stay", "X")
+assert song.names("(I Can't Get No) Satisfaction", "X")[0] == "(I Can't Get No) Satisfaction"
+assert song.names("D\u00e9j\u00e0 vu \u2728", "X") == ("Deja vu", "X")
+assert song.names("\u591c\u306b\u99c6\u3051\u308b", "YOASOBI") == ("YOASOBI", "")  # the font has no Japanese
+assert len(song.FONT) == 4 * len(song.LETTERS) and len(song.SMALL) == 3 * len(song.LETTERS)
 
 cover = bytearray(bytes((200, 40, 90)) * SIZE * SIZE)
-rows = lambda buf: [bytes(buf[y * ROW + 1:(y + 1) * ROW]) for y in range(SIZE)]
-for title in ("Halo", "Blinding Lights", "Never Gonna Give You Up", ""):
-    both = song.lines(title, "Rick Astley")
-    song.draw(cover, both)
-    start = rows(song.PICTURE)
-    assert not any(song.PICTURE[::ROW])  # the PNG filter bytes stay 0
-    assert all(r == bytes((200, 40, 90)) * song.COVER + bytes(42) for r in start[:song.COVER])
-    steps = song.steps(both)
-    assert bool(steps) == any(song.width(s) > SIZE for s, color in both), title
-    seen = set()
-    for step in steps:
-        song.scroll(both, step)
-        assert rows(song.PICTURE)[:20] == start[:20]  # only the text moves
-        seen.add(bytes(song.PICTURE))
-    assert len(seen) == len(steps)  # every step looks different
-    assert rows(song.PICTURE) == start  # the last one is the start, so the next round follows without a jump
-assert not song.steps(song.lines("Blinding Lights", "The Weeknd"))
-song.draw(None, song.lines("Halo", "X"))  # no cover
-
-if "--preview" in sys.argv:
-    cover = bytearray(b"".join(bytes((x * 8, 60, y * 8)) for y in range(SIZE) for x in range(SIZE)))
-    sheet = Image.new("RGB", (4 * 340, 330), (60, 60, 60))
-    for i, (title, step) in enumerate((("Halo", 0), ("Blinding Lights", 0), ("Never Gonna Give You Up", 0), ("Never Gonna Give You Up", 40))):
-        both = song.lines(title, "Rick Astley" if "Never" in title else "Beyonce")
-        song.draw(cover, both)
-        song.scroll(both, step)
-        img = Image.frombytes("RGB", (SIZE, SIZE), b"".join(rows(song.PICTURE)))
-        sheet.paste(img.resize((320, 320), Image.NEAREST), (i * 340 + 5, 5))
-    sheet.save("preview-song.png")
+rows = lambda: [bytes(song.PICTURE[y * ROW + 1:(y + 1) * ROW]) for y in range(SIZE)]
+black = [bytes(SIZE * 3)] * (SIZE - song.COVER)
+song.draw(cover)
+art = rows()
+assert art == [bytes(15) + bytes((200, 40, 90)) * song.COVER + bytes(15)] * song.COVER + black
+for both in (("Halo", "Beyonce"), ("Never Gonna Give You Up", "Rick Astley"), ("Halo", "A Very Long Artist Name"), ("", "")):
+    song.write(both)
+    start, seen = rows(), []
+    for _ in song.show(both):
+        assert rows()[:song.COVER] == art[:song.COVER]  # the names never touch the cover
+        seen.append(rows())
+    assert seen[0] == start and (len(seen) == 1 or seen[-1] == start)  # it ends where it began
+    assert (len(seen) > 1) == (max(song.width(s) for s in both) > SIZE), both
+    for seed in range(12):
+        random.seed(seed)
+        song.write(both)
+        for _ in tiny.jam():
+            pass
+        assert rows() == art  # Blip took the names away, and left the cover as it was
+        assert not any(song.PICTURE[::ROW])  # the PNG filter bytes stay 0
+song.draw(None)  # no cover
 print("ok: song screen")

@@ -1,13 +1,16 @@
-"""The song screen: a small album cover with the name under it. Runs on the board and on a Mac."""
-from ticker import MID, PICTURE, ROW, SIZE, WHITE, blank, pixel
+"""The song screen: the album cover with the names of the song and the artist, which take turns with
+Blip dancing in front of it (see jam() in tiny.py). Runs on the board and on a Mac."""
+from ticker import PICTURE, ROW, SIZE, blank, pixel
 
-COVER = 18  # leaves room for two lines of text
+COVER = 22  # its size, and it is at the top
 GAP = 12  # pixels between the end of a scrolling name and its next start
 
-# 4-pixel-high letters, smaller than the charts' font: one octal digit per row, 4 = left pixel
+# Letters 4 pixels high for the song and 3 for the artist: one octal digit per row, 4 = left pixel
 LETTERS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.-+&',!?():/"
 FONT = ("75576222612773175571761647577122775775712575665674476556764776447457575544441157565544477755655575577574"
         "7571756536167222555755525577522555227247000406002720272044000044440473022442422404041224")
+SMALL = ("757627623737571326477711777771275677747656767764657575444157565447775755757774771665326722557552577525522623"
+         "004060272272400044404623242424404124")
 NARROW = {"I": 1, ".": 1, "'": 1, ",": 1, "!": 1, ":": 1, "1": 2, "-": 2, "(": 2, ")": 2, " ": 2}  # the rest are 3 wide
 
 # Accented letters become plain ones, curly quotes and dashes straight ones.
@@ -33,59 +36,57 @@ def width(s):
     return sum(NARROW.get(ch, 3) + 1 for ch in s.upper()) - 1
 
 
-def text(buf, x, y, s, color):
-    for ch in s.upper():
-        if -3 < x < SIZE:  # skip what is off the screen
-            at = LETTERS.find(ch) * 4
-            for r, bits in enumerate(FONT[at:at + 4] if at >= 0 else ""):
-                for c in range(3):
-                    if int(bits) >> (2 - c) & 1:
-                        pixel(buf, x + c, y + r, color)
-        x += NARROW.get(ch, 3) + 1
+# The two lines: row, height, font, color
+LINES = (23, 4, FONT, (230, 230, 230)), (29, 3, SMALL, (150, 160, 190))
 
 
-def lines(title, artist):
-    """Two (text, color) lines: the name over both if it fits that way, else the name and the artist."""
+def names(title, artist):
+    """What to write: the song without additions if it is long, and the artist."""
     title, artist = clean(title), clean(artist)
     for extra in (" - ", " ("):  # " - Remastered 2011", " (feat. Someone)"
         if width(title) > SIZE:
             title = title.split(extra)[0]
-    if width(title) > SIZE:
-        words = title.split()
-        for i in range(1, len(words)):
-            a, b = " ".join(words[:i]), " ".join(words[i:])
-            if width(a) <= SIZE and width(b) <= SIZE:
-                return (a, WHITE), (b, WHITE)
-    return (title, WHITE), (artist, MID)
+    return (title, artist) if title else (artist, "")  # the font can't write every title
 
 
-def draw(rgb, both):
-    """Fills PICTURE with the cover, on the left to leave room for Blip, and the start of the text. rgb is the 32x32 cover, or None."""
+def draw(rgb):
+    """Fills PICTURE with the 32x32 cover, or nothing if rgb is None."""
     blank()
+    left = (SIZE - COVER) // 2
     for y in range(COVER if rgb else 0):
         for x in range(COVER):
             # each pixel is the average of the 2x2 cover pixels it lands on
             i = (y * SIZE // COVER * SIZE + x * SIZE // COVER) * 3
-            pixel(PICTURE, x, y, [(rgb[i + c] + rgb[i + c + 3] + rgb[i + c + 96] + rgb[i + c + 99]) // 4 for c in range(3)])
-    for n, (s, color) in enumerate(both):
-        if width(s) <= SIZE:
-            text(PICTURE, (SIZE - width(s)) // 2, 20 + 6 * n, s, color)
-    scroll(both, 0)
+            pixel(PICTURE, left + x, y, [(rgb[i + c] + rgb[i + c + 3] + rgb[i + c + 96] + rgb[i + c + 99]) // 4 for c in range(3)])
 
 
-def steps(both):
-    """The positions of one scroll, from just after the start round to the start again."""
-    longest = max(width(s) for s, color in both)
-    return range(2, longest + GAP + 2, 2) if longest > SIZE else ()
+def write(both, step=0):
+    """Writes the names under the cover. One that is too wide moves to the left by step pixels."""
+    for i in range(COVER * ROW, SIZE * ROW):
+        PICTURE[i] = 0
+    for s, (y, high, font, color) in zip(both, LINES):
+        w = width(s)
+        way = w + GAP
+        for x in ((SIZE - w) // 2,) if w <= SIZE else (-min(step, way), way - min(step, way)):  # it comes round again behind itself
+            for ch in s.upper():
+                if -3 < x < SIZE:  # skip what is off the screen
+                    at = LETTERS.find(ch) * high
+                    for r, bits in enumerate(font[at:at + high] if at >= 0 else ""):
+                        for c in range(3):
+                            if int(bits) >> (2 - c) & 1:
+                                pixel(PICTURE, x + c, y + r, color)
+                x += NARROW.get(ch, 3) + 1
 
 
-def scroll(both, step):
-    """Moves the lines that are too wide to the given step."""
-    for n, (s, color) in enumerate(both):
-        if width(s) > SIZE:
-            y = 20 + 6 * n
-            for i in range(y * ROW, (y + 4) * ROW):
-                PICTURE[i] = 0
-            way = width(s) + GAP
-            for x in (-min(step, way), way - min(step, way)):  # the line, and its next round behind it
-                text(PICTURE, x, y, s, color)
+def show(both):
+    """Long enough to read the names. If one is too wide, both have scrolled round once at the end."""
+    write(both)
+    longest = max(width(s) for s in both)
+    if longest <= SIZE:
+        yield 6000
+        return
+    yield 2000
+    for step in range(2, longest + GAP + 2, 2):
+        write(both, step)
+        yield 0
+    yield 1000

@@ -205,6 +205,7 @@ class Display:
             self.conn = data[0]
         elif event == 8:  # disconnected
             self.conn = None
+            self.lost = True
         elif event == 11:  # characteristic found
             self.handle = data[2]
         elif event == 12:  # characteristic search finished
@@ -241,8 +242,16 @@ class Display:
         self.ble.gap_scan(20000, 60000, 30000, True)
         self._wait(lambda: self.addr, 20, "display in range")
         self.ble.gap_scan(None)
-        self.ble.gap_connect(self.addr[0], self.addr[1], 5000, 7500, 15000)  # talk every 7.5 to 15 ms: twice as fast
-        self._wait(lambda: self.conn is not None, 10, "connection")
+        for _ in range(4):  # the first try often fails
+            self.lost = False
+            self.ble.gap_connect(self.addr[0], self.addr[1], 5000, 7500, 15000)  # talk every 7.5 to 15 ms: twice as fast
+            self._wait(lambda: self.conn is not None or self.lost, 10, "connection")
+            if self.conn is not None:
+                break
+            print("connecting again")
+            time.sleep_ms(500)
+        else:
+            raise OSError("display: no connection")
         self.ble.gattc_exchange_mtu(self.conn)
         self._wait(lambda: self.mtu, 5, "packet size")
         self.ble.gattc_discover_characteristics(self.conn, 1, 0xFFFF, self.uuid)
@@ -417,20 +426,15 @@ def decode(cover):
 
 
 def jamming(both):
-    """Endless: Blip moves to the music, and a name too wide for the screen scrolls."""
+    """Endless: the names of the song and the artist, then Blip dancing, and so on."""
     import song, tiny
-    steps, at = song.steps(both), -12  # it stands still for the first 12 pictures
     while True:
-        for ms in tiny.jam():
-            if steps:
-                if at >= 0:
-                    song.scroll(both, steps[at])
-                at = at + 1 if at + 1 < len(steps) else -12
-            yield ms
+        yield from song.show(both)
+        yield from tiny.jam()
 
 
 def show_music(player, display, watchdog):
-    """While something is playing, shows its cover and name, with Blip beside it."""
+    """While something is playing, shows its cover and names, and Blip dancing."""
     import gc, song
     current = None
     while True:
@@ -446,14 +450,14 @@ def show_music(player, display, watchdog):
         new = playing[0].encode() != current
         if new:
             gc.collect()
-            current, both = playing[0].encode(), song.lines(playing[1], playing[2])  # copies, see online()
+            current, both = playing[0].encode(), song.names(playing[1], playing[2])  # copies, see online()
             dance = jamming(both)
             try:
                 rgb = decode(online(display, player.cover, playing[3]))
             except Exception as e:
                 print("no cover:", repr(e))
                 rgb = None
-            song.draw(rgb, both)
+            song.draw(rgb)
             print("new song")
         playing = rgb = None
         gc.collect()  # the dance keeps some memory too, see online()
