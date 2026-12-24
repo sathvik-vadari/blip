@@ -31,7 +31,11 @@ ball in the air, sneezing hard enough to shake the screen, and testing every wal
 <img src="docs/idle.gif" alt="Blip watches a firefly, peeks in from the sides, plays with a ball and sneezes">
 
 **He needs his sleep.** At 23:00 he puts on his nightcap and the display goes dark until 8:00. Switch it
-off and on to wake him for 10 minutes. He'll stretch first.
+off and on to wake him for 10 minutes. He'll stretch first. Music wakes him too.
+
+**He comes with a remote.** Open `http://blip.local` on your phone, at home on the same Wi-Fi, to wake him up
+or send him to sleep. Leaving the room? Tap Sleep, and he stays dark until you wake him or until morning.
+Add the page to your home screen and it's one tap away.
 
 ## Move him in
 
@@ -107,6 +111,7 @@ The whole show runs in about 50 KB of free memory, next to Wi-Fi, Bluetooth and 
 | `esp32/tiny.py` | the 8×9 pixel Blip on the charts, and the one with headphones |
 | `esp32/ticker.py` | the main program: charts, scenes, the display's Bluetooth, bedtime |
 | `esp32/song.py` | the song screen |
+| `esp32/remote.py`, `page.html` | the phone page |
 | `esp32/spotify.py`, `https.py`, `roots.py` | Spotify, over connections with checked certificates |
 | `esp32/jpeg.py` | a small JPEG decoder, because the board has none |
 | `stockmatrix.py` | the charts without Blip, straight from a computer |
