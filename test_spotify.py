@@ -148,7 +148,7 @@ for host, path in [("accounts.spotify.com", "/api/token"), ("api.spotify.com", s
     status, head, f = spotify._open("GET", host, path)
     f.close()
     print(host, "verified, HTTP", status)
-for host in ["www.google.com", "wrong.host.badssl.com"]:
+for host in ["github.com", "wrong.host.badssl.com"]:
     fails(lambda: spotify._open("GET", host, "/"), OSError, "verify failed")  # ssl.SSLError is an OSError
     print(host, "rejected")
 # a certificate from a trusted root, but for another name: api.spotify.com's server asked for i.scdn.co

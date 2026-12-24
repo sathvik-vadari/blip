@@ -53,4 +53,40 @@ assert "Blip is awake" in page and 'body class="awake"' in page and "STATE" not 
 before = blip.state()
 for ask in ("GET /sleep HTTP/1.1", "POST /other HTTP/1.1", "GET /../wifi_login.py HTTP/1.1", ""):
     assert "200" not in visit(blip, ask) and blip.state() == before, ask  # only the buttons do something
+
+# checking in with the website
+import io, json, https, tempfile
+
+with tempfile.NamedTemporaryFile("w", suffix=".json") as f:
+    json.dump({"host": "blip.example", "key": "secret"}, f)
+    f.flush()
+    site = remote.Website(f.name)
+remote.time = ticker.time
+sent, answers = [], []
+
+
+def request(method, host, path, headers, body):
+    sent.append((method, host, path, "Bearer secret" in headers, json.loads(body)["state"]))
+    status, reply = answers.pop(0)
+    return status, {}, io.BytesIO(reply)
+
+
+https.request = request
+at(27, 14)
+blip.wake()
+answers += [(200, b'{"wish":"sleep"}'), (200, b'{"wish":null}'), (401, b"{}")]
+assert site.due()
+site.check_in(blip)
+assert blip.resting() and blip.stop and site.due()  # he tells the phone at once that he sleeps
+site.check_in(blip)
+assert not site.due() and sent == [("POST", "blip.example", "/api/blip", True, "awake until 23:00"), ("POST", "blip.example", "/api/blip", True, "asleep until 8:00, or until you wake him")]
+now += 15
+assert site.due()
+try:
+    site.check_in(blip)
+    raise AssertionError("a refusal must be an error")
+except OSError as e:
+    assert "secret" not in str(e)
+now += 30
+assert not site.due() and blip.resting()  # after a problem it waits a minute, and nothing changes
 print("ok: remote")

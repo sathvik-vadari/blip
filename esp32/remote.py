@@ -1,5 +1,6 @@
-"""A small page on the home network that wakes Blip or sends him to sleep: http://blip.local"""
-import socket
+"""Two ways to wake Blip or send him to sleep: a small page on the home network, http://blip.local, and the
+website's private remote, where the phone leaves a wish that the board picks up."""
+import json, socket, time
 
 
 class Remote:
@@ -46,3 +47,32 @@ class Remote:
                     visitor.write(line.replace("STATE", state).replace("NOTE", note).encode())
         else:
             visitor.write(b"HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n")
+
+
+class Website:
+    """site/api/blip.mjs. website.json comes from setup_remote.py: the site's host and the key."""
+
+    def __init__(self, path="website.json"):
+        with open(path) as f:
+            login = json.load(f)
+        self.host, self.key, self.next = login["host"], login["key"], 0
+
+    def due(self):
+        return time.time() >= self.next
+
+    def check_in(self, display):
+        """Tells the site how he is, and does what the phone wished for."""
+        import https
+        self.next = time.time() + 60  # if this fails
+        status, head, s = https.request("POST", self.host, "/api/blip", "Authorization: Bearer %s\r\nContent-Type: application/json\r\n" % self.key,
+                                        json.dumps({"state": " ".join(display.state())}).encode())
+        try:
+            if status != 200:
+                raise OSError("website: HTTP %d" % status)
+            wish = json.load(s).get("wish")
+        finally:
+            s.close()
+        self.next = time.time() + (0 if wish else 15)  # after a wish, tell the phone at once that it's done
+        if wish:
+            print("website:", wish)
+            (display.wake if wish == "wake" else display.sleep)()
