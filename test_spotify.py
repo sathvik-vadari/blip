@@ -141,7 +141,13 @@ os.remove(login)
 fails(lambda: spotify.Spotify(login), OSError, "")
 print("ok: replies, tokens and errors")
 
-# real hosts: the embedded roots accept the three, and nothing else
+# real hosts: the roots accept the three, and nothing else
+import hashlib, https
+
+notes = open("esp32/https.py").read()
+for name in [*https.ROOTS.values(), https.OTHERS]:
+    with open(f"esp32/roots/{name}.der", "rb") as f:
+        assert hashlib.sha256(f.read()).hexdigest().upper() in notes, name
 spotify._open = real_open
 for host, path in [("accounts.spotify.com", "/api/token"), ("api.spotify.com", spotify.PLAYING),
                    ("i.scdn.co", "/image/none")]:
@@ -152,10 +158,11 @@ for host in ["github.com", "wrong.host.badssl.com"]:
     fails(lambda: spotify._open("GET", host, "/"), OSError, "verify failed")  # ssl.SSLError is an OSError
     print(host, "rejected")
 # a certificate from a trusted root, but for another name: api.spotify.com's server asked for i.scdn.co
-getaddrinfo = socket.getaddrinfo
+getaddrinfo, root = socket.getaddrinfo, https.ROOTS["i.scdn.co"]
+https.ROOTS["i.scdn.co"] = https.ROOTS["api.spotify.com"]
 socket.getaddrinfo = lambda host, *a: getaddrinfo("api.spotify.com", *a)
 try:
     fails(lambda: spotify._open("GET", "i.scdn.co", "/"), OSError, "Hostname mismatch")
 finally:
-    socket.getaddrinfo = getaddrinfo
+    socket.getaddrinfo, https.ROOTS["i.scdn.co"] = getaddrinfo, root
 print("wrong name on a trusted certificate rejected\nok: certificates")
