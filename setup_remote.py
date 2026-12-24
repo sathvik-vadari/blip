@@ -2,7 +2,7 @@
 
   python setup_remote.py
 
-Run it after the site is on Vercel, with BLIP_KEY set and a database connected (see site/README.md).
+Run it after the site is on Vercel, with BLIP_KEY set (see site/README.md).
 Needs mpremote and the board plugged in.
 """
 import getpass, json, re, subprocess, sys, tempfile, urllib.error, urllib.request

@@ -10,3 +10,4 @@ watchlist.py
 holdings.py
 # this computer only
 .claude/
+node_modules/
