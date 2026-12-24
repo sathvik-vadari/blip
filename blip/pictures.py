@@ -76,13 +76,12 @@ def music():
         for x in range(32):  # a sun over the sea
             sun = math.hypot(x - 16, y - 13) < 8
             cover += bytes((255, 190 - 5 * y, 70) if sun and y < 20 else (90 + 4 * y, 40, 120 - 2 * y) if y < 20 else (20, 60 + (x + y) % 3 * 25, 110 + (y % 2) * 40))
-    both = song.lines("Sunset Drive", "Blip")
-    song.draw(cover, both)
-    random.seed(6)
-    dance, out = ticker.jamming(both), []
+    song.draw(cover)
+    random.seed(4)
+    dance, out = ticker.jamming(("Sunset", "The Blips")), []
     for ms in dance:
         out.append((shot(), ms or 130))
-        if len(out) == 90:
+        if len(out) == 53:
             return out
 
 

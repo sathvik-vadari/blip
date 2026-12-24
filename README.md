@@ -15,15 +15,15 @@ When it drops, sometimes he does too.
 
 <img src="docs/charts.gif" alt="Blip walks up a rising chart and cheers, and falls off a falling one">
 
-**He takes the day personally.** A good day means disco, or a trip to the moon. A bad one means rain,
+**He takes the day personally.** A good day means disco, or a rocket to the moon. A bad one means rain,
 lightning, a big red arrow on the head, or a white flag.
 
-<img src="docs/days.gif" alt="Blip flies to the moon at plus 3 percent, gets struck by lightning at minus 1.2, dances at plus 1.4 and faints at minus 4.2">
+<img src="docs/days.gif" alt="Blip rides a rocket to the moon at plus 3 percent, gets struck by lightning at minus 1.2, dances at plus 1.4 and faints at minus 4.2">
 
-**He hears your music.** Play something on Spotify, on any device, and he puts his headphones on next to
-the album cover. Now and then he runs laps across it.
+**He hears your music.** Play something on Spotify, on any device, and the album cover goes up. Blip runs in
+with his headphones on, wipes the names away, dances, and runs off again.
 
-<img src="docs/music.gif" alt="Blip with headphones on, dancing beside an album cover">
+<img src="docs/music.gif" alt="An album cover with the names of the song and the artist, until Blip runs in with headphones on and dances in front of it">
 
 **He can't sit still.** Six scenes in random order: chasing a firefly, peeking in from the edges, keeping a
 ball in the air, sneezing hard enough to shake the screen, and testing every wall for a way out.

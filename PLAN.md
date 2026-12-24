@@ -1,17 +1,13 @@
 # What's next for Blip
 
 Blip is now part of every screen: he walks on the charts and reacts to them, acts out how the index is
-doing, jams next to the album cover, and plays six idle scenes in random order. All of that was tested on
-the board with a pretend display that accepts everything, but not yet on the real one.
+doing, dances in front of the album cover, and plays six idle scenes in random order. It runs on the real
+display.
 
-## First: see it on the real display
+## Still to see
 
-1. Switch the display on, then run `python setup_blip.py`. It replaces the old Blip stored in the display.
-   The new one starts by waking up.
-2. Watch one round. Is the walk on the charts smooth enough? Are the scenes too fast or too slow?
-   Most pictures take about 0.2 seconds, because sending one takes about 0.1.
-3. Play a song: the cover should be on the left, with Blip and his headphones on the right.
-4. Look at a real bedtime (23:00) and a real morning (8:00).
+- A real bedtime (23:00) and a real morning (8:00). Only sped-up ones have been tried.
+- A whole night and day on a wall charger.
 
 ## Ideas for later
 
