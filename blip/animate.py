@@ -4,7 +4,7 @@
 """
 import io, math, os, random, struct
 from PIL import Image
-from draw import blip, n, Pic, DARK, EYE, HEART, LIGHT, SPARK, WHITE, Z
+from draw import blip, n, Pic, DARK, EYE, HEART, LIGHT, SHADE, SPARK, WHITE, Z
 GLASS, PALM, EDGE = (150, 200, 255), (175, 185, 212), (10, 12, 24)
 CRACKS = [[(6, 20), (9, 16), (8, 12), (12, 8)], [(6, 20), (2, 16), (0, 17)], [(9, 16), (14, 15)], [(26, 19), (22, 15), (24, 10), (21, 5)], [(26, 19), (30, 14), (31, 14)],
           [(22, 15), (17, 17), (14, 15)], [(6, 20), (10, 25), (9, 31)], [(26, 19), (23, 25), (25, 31)], [(12, 8), (10, 3), (12, 0)], [(21, 5), (25, 1)], [(17, 17), (16, 23), (18, 28)]]
@@ -138,19 +138,50 @@ HIGH, LOW = (7, -10), (5, 3)
 SPIN = [dict(look=.5), dict(look=1), dict(back=True), dict(look=-1), dict(look=-.5)]
 SCENES["up_dance"] = ([f(230, c=16 + 3 * d, tilt=d, step=d, eyes="happy", arms=(LOW, HIGH) if d > 0 else (HIGH, LOW), behind=tiles(i), **S) for i, d in enumerate((1, -1) * 4)] + [f(110, behind=tiles(i // 2), eyes="happy" if "back" not in k else "open", arms=both(7, -1), **k, **S) for i, k in enumerate(SPIN * 2)]
     + [f(200, c=16 + 4 * d, tall=-(i % 2), eyes="happy", arms=both(7, -9) if i % 2 else both(6, 2), behind=tiles(i), **S) for i, d in enumerate((-1, -1, 0, 0, 1, 1, 0, 0))] + [f(180, eyes="happy", tall=i % 2, arms=both(6, -14 if i % 2 else -11), behind=confetti(i), **S) for i in range(12)])
-def space(i, moon=99):
+def disc(p, x, y, r, c, shade):
+    for j in range(-r, r + 1):
+        for i in range(-r, r + 1):
+            if i * i + j * j <= r * r + r * .6: p.dot(x + i, y + j, shade if i + j > r * .7 else c)
+def sky(i, moon=0, slant=1):
     rnd = random.Random(3); stars = [(rnd.randrange(32), rnd.randrange(25), rnd.choice((1, 2))) for _ in range(16)]
     def draw(p):
-        for x, y, v in stars: p.dot(x, (y + i * v * 2) % 25, SPARK if v > 1 else CLOUD)
-        if moon < 32: p.block(25, moon, 12, 11, 4, WHITE, CLOUD, 1, 3); p.dot(22, moon + 3, CLOUD); p.dot(24, moon + 7, CLOUD); p.dot(21, moon + 6, CLOUD)
+        for x, y, v in stars: p.dot((x - i * v * 2 * slant) % 32, (y + i * v * 2) % 25, SPARK if v > 1 else CLOUD)
+        if moon: disc(p, 31 - moon // 3, moon // 3, moon, WHITE, CLOUD); p.dot(30 - moon // 2, moon // 2, CLOUD); p.dot(31 - moon // 4, moon - 2, CLOUD)
     return draw
-def flames(y, i, c=16):
+def rocket(cx, cy, tilt=45, flame=0):
+    """A white rocket with an orange nose and fins. tilt: degrees to the right."""
+    a, b = math.sin(math.radians(tilt)), math.cos(math.radians(tilt))
     def draw(p):
-        for k in (-2, 2): p.block(c + k, y + 1, 2, 3 + i % 2, 0, LIGHT); p.block(c + k, y + 1, 2, 1 + i % 2, 0, EYE)
+        for y in range(32):
+            for x in range(32):
+                dx, dy = x - cx + .01, cy - y; u, v = dx * a + dy * b, dx * b - dy * a; w = abs(v)
+                if flame and -7 - flame < u <= -7 and w < 2.4 * (1 + (u + 7) / flame) + .3: p.dot(x, y, EYE if w < 1.2 and u > -5 - flame else LIGHT)
+                elif -8 <= u < -3 and 2.6 < w < 2.8 + (-2.5 - u) * .75: p.dot(x, y, LIGHT)
+                elif -7 < u <= 4 and w <= 2.8 or 4 < u < 9.5 and w <= 2.8 * (1 - (u - 4) / 6): p.dot(x, y, LIGHT if u > 5 else GLASS if (u - 1.5) ** 2 + v * v < 2.6 else SHADE if v > 1.4 else WHITE)
     return draw
-R = dict(s=.65, eyes="happy")
-SCENES["up_moon"] = ([f(350, s=.65, floor=22, tall=-1, behind=space(0)), f(350, s=.65, floor=22, tall=-1, eyes="shut", mouth="flat", behind=space(0))] + [f(140, floor=22 - i // 2, arms=((5, 3), (4, -12)), behind=space(i), front=flames(22 - i // 2, i), **R) for i in range(9)]
-    + [f(150, c=16 - min(i, 5), floor=18 + i % 2, arms=((5, 3), (4, -12)), behind=space(9 + i, -11 + i), front=flames(18 + i % 2, i, 16 - min(i, 5)), **R) for i in range(13)] + [f(260, c=11, floor=18 + i % 2, arms=("down", (7, -9 + 4 * (i % 2))), behind=space(22, 1), front=flames(18 + i % 2, i, 11), **R) for i in range(7)])
+def together(*draws):
+    def draw(p):
+        for d in draws: d(p)
+    return draw
+def smoke(i):
+    def draw(p):
+        rnd = random.Random(5 + i)
+        for _ in range(7): x = 20 + rnd.randrange(-9, 10); disc(p, x, 23, rnd.choice((1, 2)), CLOUD, SHADE)
+    return draw
+def moonwalk(i):
+    def draw(p):
+        disc(p, 16, 41, 21, WHITE, CLOUD)
+        for x, y in ((7, 23), (8, 23), (20, 22), (21, 22), (22, 22), (14, 24), (28, 24)): p.dot(x, y, CLOUD)
+        disc(p, 4, 4, 2, GLASS, GREEN); p.dot(12, 3, SPARK); p.dot(20, 6, SPARK); p.dot(29, 2, CLOUD); p.dot(1, 13, CLOUD)
+        line(p, (26, 9), (26, 21), SHADE)
+        for a in range(5):
+            for b in range(4): p.dot(27 + a, 9 + b + (i + a // 2) % 2, GREEN)
+    return draw
+R = dict(s=.55, eyes="happy")
+SCENES["up_moon"] = ([f(500, c=6, floor=23, behind=rocket(20, 13, 0), **R), f(220, c=6, floor=23, arms=("down", (5, -9)), behind=rocket(20, 13, 0), **R), f(220, c=6, floor=23, arms=("down", (7, -5)), behind=rocket(20, 13, 0), **R), f(220, c=6, floor=23, arms=("down", (5, -9)), behind=rocket(20, 13, 0), **R)]
+    + [f(130, s=0, behind=together(rocket(20 + i % 2, 13, 0, 3 + i % 3), smoke(i))) for i in range(7)] + [f(110, s=0, behind=together(rocket(20, y, 0, 8), smoke(i))) for i, y in enumerate((11, 7, 1, -7, -16))]
+    + [f(130, c=11 - (i % 4 == 1), floor=16 + (i % 4 == 2), arms=((5, -7 + i % 2 * 3), (6, 1)), behind=sky(i, max(0, i - 6) // 2), front=rocket(17 - (i % 4 == 1), 16 + (i % 4 == 2), 45, 5 + i % 3), **R) for i in range(22)]
+    + [f(200, s=.65, c=13, floor=21 - (0, 2, 3, 2)[i % 4], eyes="happy", arms=both(6, -10) if i % 4 in (1, 2) else both(5, 3), behind=moonwalk(i // 2)) for i in range(12)])
 def arrow(y):
     def draw(p):
         p.block(16, y - 9, 4, 6, 0, RED)
