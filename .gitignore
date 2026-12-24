@@ -4,6 +4,7 @@ preview-*.png
 # logins live on the board only
 wifi_login.py
 spotify.json
+website.json
 # personal settings
 watchlist.py
 holdings.py
