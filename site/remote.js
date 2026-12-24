@@ -34,4 +34,9 @@ $("buttons").onclick = async ({ target: { value } }) => {
   await ask("PUT", value).catch(() => (pressed = null));
 };
 look();
-setInterval(() => document.hidden || !localStorage.blip || look(), 3000);
+(async () => {
+  while (true) {
+    await new Promise((done) => setTimeout(done, pressed ? 1000 : 3000));
+    if (!document.hidden && localStorage.blip) await look();
+  }
+})();

@@ -27,10 +27,11 @@ export const PUT = guarded(async (cache, button) => {
   return say(button);
 });
 
-// The board says how he is, and gets the button that was pressed, if any.
+// The board says how he is, and gets the button that was pressed, if any. He does what it says at once, so the
+// phone sees it now, and not after his next call.
 export const POST = guarded(async (cache, state) => {
-  await cache.set("state", state === "off" ? "off" : "on", { ttl: 120 });
   const button = await cache.get("button");
   if (button) await cache.delete("button");
+  await cache.set("state", button ?? (state === "off" ? "off" : "on"), { ttl: 120 });
   return say(button ?? "");
 });

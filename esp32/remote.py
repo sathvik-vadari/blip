@@ -63,6 +63,6 @@ class Website:
             s.close()
         if status != 200:
             raise OSError("website: HTTP %d" % status)
-        self.next = time.time() + (0 if pressed else 15)  # after a button, tell the phone at once that it's done
         if pressed:
             display.switch(pressed == b"on")
+        self.next = time.time() + (5 if display.resting() else 15)  # nobody sees him stop for it while he is off

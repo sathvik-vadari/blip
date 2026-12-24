@@ -62,14 +62,18 @@ def request(method, host, path, headers, body):
 
 
 https.request = request
-site.check_in(blip); assert blip.resting() and blip.stop and site.due()  # he reports back at once
+blip.website = site
+site.check_in(blip); assert blip.resting() and blip.stop and not site.due()  # the site knows what it told him
+now += 5; assert site.due()  # he calls more often while he is off
 site.check_in(blip); assert said == [b"on", b"off"] and not site.due()
-now += 15; assert site.due()
+now += 5; assert site.due()
 try:
     site.check_in(blip)
     raise AssertionError("a refusal must be an error")
 except OSError as e:
     assert "secret" not in str(e)
 now += 30; assert not site.due() and blip.resting()  # after a problem it waits a minute, and nothing changes
-now += 30; site.check_in(blip); assert not blip.resting()
+now += 30; site.check_in(blip); assert not blip.resting() and not site.due()
+now += 5; assert not site.due()
+blip.switch(False); assert site.due()  # switched off at home: the site should know at once
 print("ok: remote")

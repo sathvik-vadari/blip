@@ -238,6 +238,8 @@ class Display:
         """What the remotes do."""
         import config
         self.off, self.stop = not on, not on
+        if self.website:
+            self.website.next = 0  # it should know at once
         self.awake_until = time.time() + config.AWAKE_MINUTES * 60
 
     def resting(self):
@@ -467,6 +469,7 @@ def rest(display, player, watchdog):
         display.pause(500)
     if rounds:
         print("good morning")
+        check_in(display)
         if stretch:
             play(display, "wake.blip")
     return rounds > 0
